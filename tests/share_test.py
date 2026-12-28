@@ -9,7 +9,7 @@ import base64
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome');q=b.new_page(viewport={'width':360,'height':780});q.set_default_timeout(5000);errs=[];q.on('pageerror',lambda e:errs.append(str(e)))
     q.add_init_script("window.saved=null;window.claude={use:async n=>n==='downloads'?{save:async f=>{window.saved=[f.filename,f.data.size,f.data.type]}}:null}")
-    q.goto('http://localhost:8123/#learn');q.click('[data-lesson=exposure]');q.click('#by-phone')
+    q.goto('http://localhost:8123/#learn');q.wait_for_function('Splash.done',timeout=8000);q.click('[data-lesson=exposure]');q.click('#by-phone')
     with q.expect_file_chooser() as f:q.click('#ch0')
     f.value.set_files(['/tmp/a.jpg','/tmp/b.jpg']);q.wait_for_selector('#share');q.click('#share')
     def grab(n):

@@ -6,7 +6,7 @@ im.save('/tmp/real.jpg',exif=ex);im.save('/tmp/none.jpg')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome');errs=[]
     q=b.new_context(viewport={'width':360,'height':740},color_scheme='dark').new_page();q.set_default_timeout(4000);q.on('pageerror',lambda e:errs.append(str(e)))
-    q.goto('http://localhost:8123/index.html');T=lambda s:q.inner_text(s)
+    q.goto('http://localhost:8123/index.html');q.wait_for_function('Splash.done',timeout=8000);T=lambda s:q.inner_text(s)
     trio=lambda:q.eval_on_selector_all('.trio b','e=>e.map(x=>x.textContent)')
     over=lambda n:print(n,'overflow',q.evaluate("[document.documentElement.scrollWidth-innerWidth,main.scrollWidth-main.clientWidth]"))
     over('meter');print(trio());q.click('#a\\+');print('a+',trio());q.click('#s\\+');print('s+',trio());q.click('#auto');print('auto',trio())
@@ -35,4 +35,4 @@ with sync_playwright() as p:
         q.click(f'[data-task=t{n}]');q.click('#shoot');a=T('[data-part=res] h3');msg=T('.checks');q.click('[data-act=answer]');q.click('#shoot');print(n,a,'->',T('[data-part=res] h3'));
         if n==5:print(msg)
         q.click('[data-act=tasks]')
-    q.reload();q.wait_for_timeout(300);print(T('.head h2'),'solved',q.locator('small:has-text("Solved")').count())
+    q.reload();q.wait_for_function('Splash.done',timeout=8000);q.wait_for_timeout(300);print(T('.head h2'),'solved',q.locator('small:has-text("Solved")').count())

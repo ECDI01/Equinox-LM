@@ -266,11 +266,16 @@ const sheetLabel=t=>$('sheet').setAttribute('aria-label',t);
 
 const camView=()=>cam.error?`<div class="camoff"><p>${{denied:'Equinox LM needs the camera to measure light. Pictures from the meter are not saved.',none:'No back camera was found on this phone.',busy:'Another app is using the camera. Close it and try again.',values:'This phone does not share its camera exposure, so the camera can’t be used as a meter.'}[cam.error]||'The camera stopped.'}</p>${cam.error==='none'||cam.error==='values'?'':`<button class="ghost" data-act="camretry">${cam.error==='denied'?'Allow camera':'Try again'}</button>`}</div>`:`<div class="cam"><img id="camimg" alt="Live camera view"${cam.src?` src="${cam.src}"`:''}>${cam.spot&&cam.mode==='ref'?`<i class="ring" style="left:${cam.spot[0]*100}%;top:${cam.spot[1]*100}%"></i>`:''}</div>`;
 const camHint=()=>(cam.mode==='inc'?'Hold the phone where your subject is, with its screen facing the DSLR. This measures the light falling on them.':cam.spot?'Measuring one spot. <button class="link" id="nospot" data-act="nospot">Measure the whole scene</button>':'Point the phone at your subject. Tap the picture to measure one spot, such as a face.')+(cam.hasLight?`<span class="seg" style="margin-top:10px">${[['ref','Camera'],['inc','Light sensor']].map(([k,n])=>`<button id="cm-${k}" data-cammode="${k}" aria-pressed="${cam.mode===k}">${n}</button>`).join('')}</span>`:'');
-let meterOn=false;
-function meterSwitch(){if(!Native.on)return;const want=S.tab==='meter'&&cam.on;if(want!==meterOn){meterOn=want;Native.post('meter',{on:want})}}
+let meterOn=false,camOK=false;
+try{camOK=localStorage.getItem(KEY+'-camera')==='1'}catch{}
+// The first time, wait for the loading screen to finish before asking to use the camera.
+const waiting=()=>!Splash.done&&!camOK;
+Splash.ready.then(()=>{Native.post('ready');meterSwitch()});
+function meterSwitch(){if(!Native.on)return;const want=S.tab==='meter'&&cam.on&&!waiting();if(want!==meterOn){meterOn=want;Native.post('meter',{on:want})}}
 function useCamera(){photo=null;cam.on=true;S.spot=S.hold=S.manual=null;open('meter')}
 Native.handlers.frame=m=>{
  if(!cam.on||S.hold!=null)return;
+ if(!camOK){camOK=true;try{localStorage.setItem(KEY+'-camera','1')}catch{}}
  const was=cam.error;cam.error=null;cam.src='data:image/jpeg;base64,'+m.img;cam.ev=steady(cam.ev,frameEV(m,cam.spot));
  const i=$('camimg');if(i)i.src=cam.src;tick(was!=null)};
 Native.handlers.light=m=>{const first=!cam.hasLight;cam.hasLight=true;if(S.hold==null)cam.inc=steady(cam.inc,luxEV(m.lux));tick(first)};

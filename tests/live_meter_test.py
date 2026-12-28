@@ -12,7 +12,7 @@ with sync_playwright() as p:
     q.set_default_timeout(4000); errs = []
     q.on('pageerror', lambda e: errs.append(str(e)))
     q.add_init_script("window.sent=[];window.EquinoxAndroid={post:m=>window.sent.push(JSON.parse(m))}")
-    q.goto('http://localhost:8123/index.html')
+    q.goto('http://localhost:8123/index.html');q.wait_for_function('Splash.done',timeout=8000)
     T = q.inner_text
     sent = lambda t: q.evaluate(f"sent.filter(m=>m.type==='{t}')")
     trio = lambda: q.eval_on_selector_all('.trio b', 'e=>e.map(x=>x.textContent)')

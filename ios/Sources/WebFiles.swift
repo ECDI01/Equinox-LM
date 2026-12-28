@@ -4,7 +4,7 @@ import WebKit
 final class WebFiles: NSObject, WKURLSchemeHandler {
     static let scheme = "equinox"
     private let root = Bundle.main.bundleURL.appendingPathComponent("web").standardizedFileURL
-    private let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "woff2": "font/woff2", "txt": "text/plain"]
+    private let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "woff2": "font/woff2", "png": "image/png", "txt": "text/plain"]
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return }

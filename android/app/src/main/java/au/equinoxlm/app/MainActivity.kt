@@ -46,7 +46,7 @@ class MainActivity : Activity(), SensorEventListener {
         sensors = getSystemService(SensorManager::class.java)
         meter = CameraMeter(applicationContext, ::toWeb)
         web = WebView(this).apply {
-            setBackgroundColor(Color.rgb(17, 17, 17))
+            setBackgroundColor(Color.BLACK)   // matches the loading screen
             overScrollMode = View.OVER_SCROLL_NEVER
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -75,7 +75,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Only the bundled page can load here (see shouldOverrideUrlLoading), so only it can reach this.
         web.addJavascriptInterface(Bridge(), "EquinoxAndroid")
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(17, 17, 17))
+            setBackgroundColor(Color.BLACK)   // matches the loading screen
             addView(web, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             setOnApplyWindowInsetsListener { v, w ->
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -96,6 +96,7 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread {
                 when (m.getString("type")) {
                     "meter" -> { wantMeter = m.getBoolean("on"); if (wantMeter) startMeter(m.optBoolean("ask")) else stopMeter() }
+                    "ready" -> { val ink = Color.rgb(17, 17, 17); web.setBackgroundColor(ink); (web.parent as View).setBackgroundColor(ink) }
                     "spot" -> meter.spot(m.getDouble("x").toFloat(), m.getDouble("y").toFloat())
                     "share" -> share(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
                     "save" -> save(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))

@@ -12,8 +12,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let ink = UIColor(red: 17 / 255, green: 17 / 255, blue: 17 / 255, alpha: 1)
-        view.backgroundColor = ink
+        view.backgroundColor = .black   // matches the loading screen
         meter = CameraMeter { [weak self] message in self?.toWeb(message) }
 
         let config = WKWebViewConfiguration()
@@ -21,7 +20,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
         config.userContentController.add(self, name: "equinox")
         web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false
-        web.backgroundColor = ink
+        web.backgroundColor = .black
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
@@ -71,6 +70,9 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
               let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = m["type"] as? String else { return }
         switch type {
         case "meter": wantMeter = m["on"] as? Bool ?? false; update(ask: m["ask"] as? Bool ?? false)
+        case "ready":
+            let ink = UIColor(red: 17 / 255, green: 17 / 255, blue: 17 / 255, alpha: 1)
+            view.backgroundColor = ink; web.backgroundColor = ink
         case "spot": meter.setSpot(x: m["x"] as? Double ?? -1, y: m["y"] as? Double ?? -1)
         case "share": share(m["data"] as? String ?? "")
         default: break
