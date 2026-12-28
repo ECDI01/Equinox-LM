@@ -1,0 +1,52 @@
+// Night lessons whose pictures are drawn from the exposure time
+const seeded=n=>{let s=n;return()=>(s=(s*16807)%2147483647)/2147483647};
+const DRAW={
+ // v = shutter in third-stops of time, longer to the right
+ fire(v){const sec=2**(v/3),R=seeded(11),cols=['#ff5b4a','#ffd36b','#7fd6ff','#ff9ad5','#b7f28b','#fff1c9'];
+  const at=[[205,92],[96,120],[312,112],[150,60],[268,56],[60,66],[352,58],[220,140],[120,160],[290,160]],n=Math.min(at.length,Math.ceil(sec/1.3)),grow=Math.min(1,.05+sec*.75);
+  const burst=([x,y],i)=>{const c=cols[i%6],r=(46+R()*22),k=26;return `<path d="M${x+(i%2?8:-8)} 232Q${x} ${y+60} ${x} ${y+4}" stroke="${c}" stroke-width="1.4" opacity="${(.7*grow).toFixed(2)}" fill="none"/>`+rep(k,j=>{const a=j/k*6.283+R()*.1,l=r*(.8+R()*.25),p=1-grow,ex=x+Math.cos(a)*l,ey=y+Math.sin(a)*l+9;return `<path d="M${(x+Math.cos(a)*l*p).toFixed(1)} ${(y+Math.sin(a)*l*p+9*p*p).toFixed(1)}Q${(x+Math.cos(a)*l*.7).toFixed(1)} ${(y+Math.sin(a)*l*.7).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"/>`})};
+  const smoke=clamp((sec-5)/12,0,.75),name=sec<.4?'Dots, not trails':sec<2?'Short trails, one burst':sec<=6?'Full, graceful trails':'Crowded, smoke building up';
+  return{svg:`<svg viewBox="0 0 400 300" role="img" aria-label="Fireworks over water at ${fT(-v)}: ${name}"><defs><filter id="fk" x="-40%" y="-60%" width="180%" height="220%"><feGaussianBlur stdDeviation="26"/></filter><linearGradient id="fs" x2="0" y2="1"><stop stop-color="#0b1030"/><stop offset="1" stop-color="#33305c"/></linearGradient></defs><rect width="400" height="300" fill="url(#fs)"/><g>${rep(n,i=>burst(at[i],i))}</g><ellipse cx="210" cy="120" rx="170" ry="62" filter="url(#fk)" fill="#c9b6b0" opacity="${smoke.toFixed(2)}"/>
+  <path d="M0 232v-26h34v-18h26v22h30v-34h20v30h44v-14h28v20h50v-30h24v24h40v-16h30v22h34v-34h20v28h20v26z" fill="#0c0d1c"/><g fill="#ffd98a">${rep(30,i=>`<rect x="${6+(i*53)%388}" y="${214+(i*7)%14}" width="3" height="4"/>`)}</g><rect y="232" width="400" height="68" fill="#141736"/><g opacity="${(.5*grow).toFixed(2)}">${rep(n,i=>rep(5,j=>`<rect x="${at[i][0]-14+j*3}" y="${242+j*10}" width="${28-j*6}" height="3" fill="${cols[i%6]}"/>`))}</g></svg>`,label:`<b>${fT(-v)}</b><span>${name}</span>`}},
+ crop(v){const [k,name]=[[1,'Full frame'],[1.5,'APS-C, 1.5×'],[1.6,'Canon APS-C, 1.6×'],[2,'Small, 2×']][v],w=400/k,h=300/k,x=200-w/2,y=150-h/2,s=SCENES.street;
+  return{svg:`<svg viewBox="0 0 400 300" role="img" aria-label="${name}: the part of the picture this sensor records">${s.bg}${s.sub}<path fill-rule="evenodd" d="M0 0h400v300H0zM${x} ${y}v${h}h${w}v${-h}z" fill="#000" opacity=".68"/><rect x="${x+1.5}" y="${y+1.5}" width="${w-3}" height="${h-3}" fill="none" stroke="#fff" stroke-width="3"/></svg>`,label:`<b>${name}</b><span>50 mm looks like ${50*k} mm</span>`}},
+ sky(v){const sec=v,R=seeded(5),len=Math.max(0,sec-20)*.32,b=clamp(.25+sec/26,0,1),name=sec<12?'Too dark to show much':sec<=20?'Bright, with round stars':sec<=30?'Stars begin to stretch':'Stars have become lines';
+  const star=(x,y,r,o)=>{const dx=x-60,dy=y-330,d=Math.hypot(dx,dy),l=len*d/260;return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l${(-dy/d*l+.01).toFixed(2)} ${(dx/d*l).toFixed(2)}" stroke-width="${r.toFixed(1)}" opacity="${(o*b).toFixed(2)}"/>`};
+  return{svg:`<svg viewBox="0 0 400 300" role="img" aria-label="The Milky Way at ${sec} seconds: ${name}"><defs><linearGradient id="ms" x2="0" y2="1"><stop stop-color="#0a0d1f"/><stop offset="1" stop-color="#2b3350"/></linearGradient><filter id="mb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="15"/></filter><filter id="mc" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="400" height="300" fill="url(#ms)"/>
+  <g transform="rotate(-52 210 130)" opacity="${b.toFixed(2)}"><ellipse cx="210" cy="130" rx="260" ry="44" fill="#7d86b5" opacity=".6" filter="url(#mb)"/><ellipse cx="170" cy="130" rx="105" ry="30" fill="#f0c9a0" opacity=".75" filter="url(#mb)"/><path d="M20 132q50-14 90 0t80-4 90 6 90-4" stroke="#1a1a30" stroke-width="13" fill="none" opacity=".75" filter="url(#mc)"/><g fill="#e58aa5" filter="url(#mc)"><circle cx="150" cy="116" r="6"/><circle cx="236" cy="146" r="5"/></g></g>
+  <g stroke="#fff" stroke-linecap="round">${rep(150,()=>star(R()*400,R()*235,.8+R()*1.3,.4+R()*.6))}${rep(110,()=>{const u=R()*320-160,w=(R()-.5)*62;return star(210+u*.616+w*.788,130-u*.788+w*.616,.7+R()*.8,.4+R()*.5)})}</g>
+  <path d="M0 300v-52q90-26 170-8t230-14v74z" fill="#090a14"/><path d="M306 240q-5-34-2-58M304 206q-20-8-24-26M304 198q18-8 24-24" stroke="#090a14" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#090a14"><ellipse cx="278" cy="174" rx="23" ry="11"/><ellipse cx="306" cy="164" rx="25" ry="13"/><ellipse cx="332" cy="172" rx="20" ry="10"/></g></svg>`,label:`<b>${sec} s</b><span>${name}</span>`}}
+};
+{
+const MORE=[
+{id:'crop',title:'Crop sensors and full frame',min:4,
+ body:['A <b>full-frame</b> sensor is about 36 × 24 mm, the size of 35 mm film. Many DSLRs have a smaller <b>APS-C</b> sensor, often called a crop sensor, because it records only the middle of what the lens projects.',
+ 'The picture looks more zoomed in. Multiply the lens length by the <b>crop factor</b> to compare: 1.5 for Nikon DX and 1.6 for Canon APS-C. A 50 mm lens on a 1.5× camera frames like a 75 mm lens on full frame. The lens itself hasn’t changed.',
+ '<b>Exposure stays the same</b>, so f/4, 1/250, ISO 400 is just as bright on both. Three things do change. You need a faster shutter speed by hand, such as 1/80 with a 50 mm lens. You need a wider lens for wide views. And if you step back to match the framing, you get a little less background blur. Choose your sensor in My gear and the app allows for it.'],
+ demo:{draw:'crop',vary:'x',from:0,to:3,start:0,cap:'Drag to change the sensor. The lens and your position stay the same.'},
+ q:'You meter f/4, 1/250, ISO 400. What do you set on a crop-sensor camera?',o:['The same numbers','f/6, because of the crop factor','A lower ISO'],r:0,why:'The crop changes the framing, not the brightness, so exposure settings carry straight over.',
+ shoot:'Find the crop factor in your camera’s manual. Photograph a scene at 50 mm, then at 35 mm from the same spot, and see how much wider the view gets. That gap is close to the difference between APS-C and full frame.',effect:'sharp',
+ sh:{s:['50 mm','35 mm, same spot'],p:'Digital zoom works like a crop sensor. From one spot, take a photo at 1×. Then make a copy and crop it to the middle two thirds.',ps:['Full 1× photo','Cropped copy'],look:'The middle of both should match. Only the edges, and the amount of detail, have changed.'}},
+{id:'fireworks',title:'Recipe: fireworks',min:4,
+ body:['A firework draws its own picture while the shutter is open. A few seconds records the whole trail. Too short gives dots, and too long gives a crowded, smoky sky.',
+ 'Use a tripod, set M and switch to <b>manual focus</b>. Focus on a distant light before the show starts. Skip the light meter, because the sky between bursts is black. Start with the settings below and adjust from your first photos.',
+ 'Open the shutter as a rocket climbs and close it when the burst fades. <b>Bulb</b> mode with a remote lets you choose that moment. Arrive early, stand with the wind behind you so smoke blows away, and stay inside the public viewing area.'],
+ demo:{draw:'fire',vary:'x',from:-12,to:12,start:-12,cap:'Drag the shutter speed from 1/15 of a second to 15 seconds.'},
+ recipe:[['Aperture','f/8 to f/11'],['Shutter','2 to 6 seconds'],['ISO','100'],['Focus','Manual, on a distant light']],
+ q:'Your fireworks look like small dots of light. What do you change?',o:['Use a longer shutter time','Use a higher ISO','Turn on the flash'],r:0,why:'The trails need time to draw themselves, so leave the shutter open for a few seconds.',
+ shoot:'At a public display, photograph bursts at 1/2 second, 3 seconds and 10 seconds from a tripod at f/8 and ISO 100.',effect:'motion',
+ sh:{s:['1/2 second','3 seconds','10 seconds'],p:'Turn off the flash and rest your phone on something steady. Tap and hold on a distant light to lock focus, then drag the brightness down a little. Take a burst, then try a long exposure or Live Photo.',ps:['Normal photo or burst','Long exposure'],look:'Compare the length of the trails, and check that the centre of each burst still has colour.'}},
+{id:'milkyway',title:'Recipe: the Milky Way',min:5,
+ body:['The Milky Way is our own galaxy seen from the inside. The bright centre is the part most people photograph. In Australia it is best from <b>late February to late October</b>, and in the middle of the year it passes high overhead.',
+ 'Darkness matters more than equipment. Drive well away from town lights, go within a few days of the <b>new moon</b>, and give your eyes 20 minutes to adjust. A stargazing app shows where the centre will be. Use a dim red torch.',
+ 'Include something on the ground, such as a tree or a tent, for scale. Shoot raw, because the colour and contrast come out in editing. Many photographers take 10 or more identical photos and blend them on a computer, which is called <b>stacking</b> and lowers the noise.'],
+ demo:{draw:'sky',vary:'x',from:4,to:60,start:8,cap:'Drag the exposure time. This is a 24 mm lens on a full-frame camera.'},
+ recipe:[['Aperture','f/2.8 or wider'],['Shutter','15 to 20 seconds at 24 mm'],['ISO','3200 to 6400'],['White balance','About 4000 K']],
+ q:'Which night gives you the best chance?',o:['A full moon in town','A half moon at the beach','A new moon far from town'],r:2,why:'Moonlight and town lights both wash out the faint glow of the Milky Way.',
+ shoot:'On a clear night near the new moon, photograph the Milky Way for 20 seconds. Edit a copy by adding contrast and adjusting white balance, then compare.',effect:'low',
+ sh:{s:['Straight from the camera','Your edit'],p:'Newer phones can record the Milky Way from a dark place. Rest the phone on something solid, use night mode or astrophotography mode with a self-timer, and choose the longest time offered.',ps:['Night mode','Your edit'],look:'Can you see the dark dust lanes across the bright band?'}}];
+for(const m of MORE){SHOOTS[m.id]=m.sh;LESSONS.push(m)}
+{const f=GROUPS.find(g=>g[1].includes('lenses'))[1];f.splice(f.indexOf('lenses')+1,0,'crop')}
+GROUPS.at(-1)[1].push('milkyway','fireworks');
+const at=GROUPS.flatMap(g=>g[1]);LESSONS.sort((a,b)=>at.indexOf(a.id)-at.indexOf(b.id));
+}

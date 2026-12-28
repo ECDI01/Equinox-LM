@@ -1,0 +1,57 @@
+package au.equinoxlm.app
+
+import android.Manifest
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.ActivityTestRule
+import androidx.test.rule.GrantPermissionRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@Suppress("DEPRECATION")
+@RunWith(AndroidJUnit4::class)
+class MeterTest {
+    @get:Rule val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
+    @get:Rule val app = ActivityTestRule(MainActivity::class.java)
+
+    private fun js(code: String): String {
+        var out = ""; val done = CountDownLatch(1)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            app.activity.web.evaluateJavascript(code) { out = it; done.countDown() }
+        }
+        assertTrue("no answer from the page", done.await(20, TimeUnit.SECONDS))
+        return out
+    }
+
+    private fun waitFor(code: String, seconds: Int = 60) {
+        val end = SystemClock.elapsedRealtime() + seconds * 1000
+        while (SystemClock.elapsedRealtime() < end) { if (js("!!($code)") == "true") return; SystemClock.sleep(500) }
+        throw AssertionError("timed out waiting for: $code; reading: " + js("document.querySelector('.vf')?.innerText"))
+    }
+
+    /** The live camera must reach the screen as a picture and a number. */
+    @Test fun liveCameraGivesAReading() {
+        waitFor("window.EquinoxNative&&EquinoxNative.on")
+        waitFor("document.getElementById('camimg')&&document.getElementById('camimg').naturalWidth>100")
+        waitFor("/EV -?\\d/.test(document.querySelector('.ev').innerText)")
+        println("READING " + js("document.querySelector('.ev').innerText+' '+document.querySelector('.trio').innerText"))
+        js("document.getElementById('hold').click()")
+        waitFor("/held/.test(document.querySelector('.ev').innerText)")
+    }
+
+    @Test fun lessonsOpenAndBackWorks() {
+        waitFor("window.EquinoxNative&&document.querySelector('nav')")
+        js("document.querySelector('[data-tab=learn]').click()")
+        assertEquals("39", js("document.querySelectorAll('[data-lesson]').length"))
+        js("document.querySelector('[data-lesson=fireworks]').click()")
+        waitFor("document.querySelector('.demo svg')")
+        assertEquals("true", js("EquinoxNative.back()"))
+        waitFor("document.querySelectorAll('[data-lesson]').length===39")
+    }
+}

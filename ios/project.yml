@@ -1,0 +1,45 @@
+name: EquinoxLM
+options:
+  bundleIdPrefix: au.equinoxlm
+  deploymentTarget: { iOS: "16.4" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  EquinoxLM:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+      - { path: ../web, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: au.equinoxlm.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Equinox LM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Equinox LM uses the camera to measure light and to take your lesson photos.
+        NSMicrophoneUsageDescription: The camera only asks for this if you switch it to video. Equinox LM does not record sound.
+        NSPhotoLibraryAddUsageDescription: Equinox LM saves a comparison to your photos when you choose Save Image.
+  EquinoxLMTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    dependencies: [{ target: EquinoxLM }]
+schemes:
+  EquinoxLM:
+    build: { targets: { EquinoxLM: all, EquinoxLMTests: [test] } }
+    test: { targets: [EquinoxLMTests] }
