@@ -5,6 +5,5 @@
         <item name="android:colorAccent">@color/red</item>
     </style>
     <color name="ink">#000000</color>
-    <color name="icon">#111111</color>
     <color name="red">#C4231A</color>
 </resources>

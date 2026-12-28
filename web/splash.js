@@ -1,7 +1,7 @@
 // Loading screen: the logo with a working lens iris that closes and opens for 3.5 seconds.
 const Splash={ms:3500,done:false,ready:null};
 {
-const box=document.getElementById('splash'),cv=document.getElementById('iris'),g=cv.getContext('2d');
+const box=document.getElementById('splash'),cv=document.getElementById('iris'),g=cv.getContext('2d',{willReadFrequently:true});   // drawn by the CPU, so it doesn't depend on the phone's graphics driver
 // Measured from the logo artwork, in its pixels, from the middle of the lens: the radius of the
 // blades, the gap between them, and the circle that the curved edge of the first blade follows.
 const R=227,GAP=16,RC=563.4,C=[411.2,204.2],PIN=[60.5,-236.7];
