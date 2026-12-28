@@ -12,7 +12,7 @@ const hole=t=>RC-Math.hypot(...mid(t));                       // radius of the o
 const find=r=>{const s=hole(.01)>hole(0)===r>hole(0)?.001:-.001;let t=0;while((hole(t)-r)*(hole(0)-r)>0&&Math.abs(t)<2)t+=s;return t};
 const REST=0,shut=find(1),wide=find(188);
 // time in ms, and how far each blade has turned
-const KEYS=[[0,REST],[650,shut],[1450,wide],[2150,shut],[2900,wide],[3500,REST]];
+const KEYS=[[0,REST],[1110,shut],[2475,wide],[3500,REST]];
 const ease=u=>u<.5?4*u*u*u:1-(-2*u+2)**3/2;
 const at=ms=>{for(let i=1;i<KEYS.length;i++)if(ms<=KEYS[i][0]){const[a,x]=KEYS[i-1],[b,y]=KEYS[i];return x+(y-x)*ease((ms-a)/(b-a))}return REST};
 

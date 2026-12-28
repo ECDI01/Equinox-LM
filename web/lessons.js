@@ -71,5 +71,5 @@ const TASKS=[
  want:[['Water is smooth',x=>x.t<=6,'Use 1/4 of a second or slower.']],best:{a:24,t:6,s:0}},
 {id:'t4',scene:'cafe',title:'Coffee by lamplight',brief:'Take a sharp, clean photo of the cup without a tripod. You have a 50 mm f/1.8 lens.',a0:5,start:{a:15,t:9,s:3},
  want:[['No hand shake',x=>x.t>=17,'A 50 mm lens needs about 1/50 or faster.'],['Noise is under control',x=>x.s<=9,'Open the aperture so ISO can stay at 800 or lower.']],best:{a:5,t:18,s:5}},
-{id:'t5',scene:'snow',title:'Keep the snow white',brief:'Your camera’s meter is fooled by all this white. Set an exposure that shows snow, not grey slush.',a0:5,start:{a:18,t:27,s:0},
+{id:'t5',scene:'snow',title:'Keep the snow white',tip:'Snow should read about +1 ½ on the meter.',brief:'Your camera’s meter is fooled by all this white. Set an exposure that shows snow, not grey slush.',a0:5,start:{a:18,t:27,s:0},
  want:[['Child is sharp',x=>x.t>=21,'Someone walking needs about 1/125 or faster.']],best:{a:18,t:24,s:2}}];

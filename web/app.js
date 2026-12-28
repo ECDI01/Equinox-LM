@@ -95,14 +95,14 @@ learn:{
   const i=LESSONS.indexOf(l);p.next=S.done[l.id]&&LESSONS[i+1]?`<button class="big" data-lesson="${LESSONS[i+1].id}" id="next">Next: ${LESSONS[i+1].title}</button>`:'';return p}},
 
 practice:{
- shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad"><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(SCENES[t.scene],t.start,{tripod:t.tripod})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}</small></span></button></li>`).join('')}</ul></div>`;
+ shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad"><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}</small></span></button></li>`).join('')}</ul></div>`;
   const t=TASKS.find(t=>t.id===S.task),x=S.try;
   return `<div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div><div class="pad"><button class="link" data-act="tasks">All practice shots</button><h3 style="margin:0">${t.title}</h3><p>${t.brief}</p>
   <div><p class="fld">Your camera’s meter</p><div class="scale" data-part="scale"></div></div>
   ${[['a','Aperture',t.a0,27],['t','Shutter speed',T0,39],['s','ISO',0,24]].map(([k,n,lo,hi])=>`<div><label for="try-${k}"><span class="row"><span>${n}</span><b class="num" style="font-size:22px" data-part="v${k}"></b></span></label><input type="range" id="try-${k}" min="${lo}" max="${hi}" value="${x[k]}"></div>`).join('')}
   <button class="big red" id="shoot" data-act="shoot">Take the photo</button><div data-part="res"></div></div>`},
- parts(){if(!S.task)return{};const t=TASKS.find(t=>t.id===S.task),s=SCENES[t.scene],x=S.try,m=clamp(setEV(x)-s.ev,-3.4,3.4);
-  return{vf:pic(s,x,{tripod:t.tripod}),va:fA(x.a),vt:fT(x.t),vs:fS(x.s).slice(4),
+ parts(){if(!S.task)return{};const t=TASKS.find(t=>t.id===S.task),s=taskScene(t),x=S.try,m=clamp(setEV(x)-s.ev,-3.4,3.4);
+  return{vf:pic(s,x,{tripod:t.tripod||t.pan,pan:t.pan}),va:fA(x.a),vt:fT(x.t),vs:fS(x.s).slice(4),
   scale:Array.from({length:19},(_,i)=>`<i class="${i%3?'s':''}" style="left:${i/18*100}%"></i>`).join('')+[-3,-2,-1,0,1,2,3].map(n=>`<span style="left:${(n+3)/6*100}%">${n>0?'+'+n:String(n).replace('-','−')}</span>`).join('')+`<u style="left:${clamp((-m+3)/6*100,-2,102)}%"></u>`,
   res:S.checked?judge(t,s,x):''}}},
 
@@ -230,7 +230,7 @@ const PEEK={crop:1,fireworks:6,milkyway:20,unsharp:3,contrast:-4,panning:15,bw:1
 function thumb(l){const t=THUMBS[l.id];return l.demo?.ball?ball(65):t?pic(SCENES[t[0]],t[1],{tripod:true}):demoPic(l,PEEK[l.id])}
 function judge(t,s,x){
  const err=s.ev-s.bias-setEV(x),okE=Math.abs(err)<=.5;
- const list=[[ 'Brightness is right',okE,`The photo is ${stops(Math.round(Math.abs(err)*3))} too ${err>0?'bright':'dark'}.${s.bias?' Snow should read about +1 ½ on the meter.':' Bring the red marker to 0.'}`],...t.want.map(([n,f,h])=>[n,f(x),h])];
+ const list=[[ 'Brightness is right',okE,`The photo is ${stops(Math.round(Math.abs(err)*3))} too ${err>0?'bright':'dark'}.${' '+(t.tip||s.tip||'Bring the red marker to 0.')}`],...t.want.map(([n,f,h])=>[n,f(x),h])];
  const ok=list.every(l=>l[1]);
  return `<div class="sec"><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<button class="link" data-act="answer">Show me one answer</button>'}`}
 const solved=(t,s,x)=>Math.abs(s.ev-s.bias-setEV(x))<=.5&&t.want.every(w=>w[1](x));
@@ -301,7 +301,7 @@ const acts={
  save(){const r=picked;S.saved.unshift({v:`${fA(r.a)}, ${fT(r.t)}, ${fS(r.s)}`,n:`${EFFECTS[S.effect].name}, ${cam.on?'live reading':photo?'your photo':sc().name}, ${new Date().toLocaleDateString()}`});S.saved=S.saved.slice(0,30);keep();shut();toast('Saved. Find it under My gear.')},
  lessons(){S.lesson=null;open('learn')},tasks(){S.task=null;open('practice')},
  tryfx(){const l=LESSONS.find(l=>l.id===S.lesson);if(l.demo?.scene)setScene(l.demo.scene);S.effect=l.effect;S.manual=null;open('meter')},
- shoot(){S.checked=true;const t=TASKS.find(t=>t.id===S.task);if(solved(t,SCENES[t.scene],S.try))S.tasks[t.id]=true;paint();$('main').querySelector('[data-part=res]').scrollIntoView({block:'end'})},
+ shoot(){S.checked=true;const t=TASKS.find(t=>t.id===S.task);if(solved(t,taskScene(t),S.try))S.tasks[t.id]=true;paint();$('main').querySelector('[data-part=res]').scrollIntoView({block:'end'})},
  answer(){const t=TASKS.find(t=>t.id===S.task);S.try={...t.best};S.checked=false;open('practice');toast('One answer is set. Press Take the photo.')},
  nexttask(){const t=TASKS[TASKS.findIndex(t=>t.id===S.task)+1];if(t)setTask(t.id);else S.task=null;open('practice')},
  calon(){S.cal=Math.round((setEV(S.calIn)-rawEV())*3);S.manual=null;paint();toast('Correction applied to every reading.')},caloff(){S.cal=0;S.manual=null;paint()},

@@ -31,8 +31,8 @@ with sync_playwright() as p:
         r=q.evaluate(f"LESSONS.find(l=>l.id=='{x}').r");q.click(f'#o{r}');assert 'Correct' in T('[data-part=quiz]');q.click('[data-act=lessons]')
     print(T('[data-part=prog]'))
     q.click('[data-tab=practice]');over('practice')
-    for n in range(1,6):
-        q.click(f'[data-task=t{n}]');q.click('#shoot');a=T('[data-part=res] h3');msg=T('.checks');q.click('[data-act=answer]');q.click('#shoot');print(n,a,'->',T('[data-part=res] h3'));
+    for n in range(1,16):
+        q.click(f'[data-task=t{n}]');q.click('#shoot');a=T('[data-part=res] h3');assert a=='Not there yet',n;msg=T('.checks');q.click('[data-act=answer]');q.click('#shoot');print(n,a,'->',T('[data-part=res] h3'));assert T('[data-part=res] h3')=='You got the shot',n;
         if n==5:print(msg)
         q.click('[data-act=tasks]')
     q.reload();q.wait_for_function('Splash.done',timeout=8000);q.wait_for_timeout(300);print(T('.head h2'),'solved',q.locator('small:has-text("Solved")').count())
