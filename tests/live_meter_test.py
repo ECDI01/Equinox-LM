@@ -25,8 +25,8 @@ with sync_playwright() as p:
     ev = math.log2(1.8**2*250) + 1
     assert f'{ev:.1f}' in T('.ev'), T('.ev'); print('live', T('.ev').split('\n'), trio())
     q.screenshot(path='/tmp/live.png')
-    q.evaluate("EquinoxNative.receive({type:'light',lux:640})"); q.click('#cm-inc'); assert 'EV 8.0' in T('.ev'); q.click('#cm-ref')
-    q.click('#vf', position={'x': 180, 'y': 135}); s = sent('spot')[-1]; assert abs(s['x']-.5) < .02
+    q.evaluate("EquinoxNative.receive({type:'light',lux:640})"); q.click('#cm-inc'); assert 'EV 8.0' in T('.ev'); q.click('#cam-on')
+    bx=q.locator('#vf').bounding_box(); q.click('#vf', position={'x': bx['width']/2, 'y': bx['height']/2}); s = sent('spot')[-1]; assert abs(s['x']-.5) < .02
     frame(1/250, 50, ys=.36); q.wait_for_timeout(300); assert f'{ev+1:.1f}' in T('.ev'); assert 'Spot' in T('.ev')
     q.click('#hold'); frame(1/30, 800, times=5); assert f'{ev+1:.1f}' in T('.ev') and 'held' in T('.ev'); q.click('#hold')
     q.click('#nospot'); frame(1/30, 800); q.wait_for_timeout(300); print('dim', T('.ev').split('\n'), trio())
