@@ -61,11 +61,13 @@ class MeterTest {
         waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
         js("document.querySelector('[data-tab=gear]').click()")
         js("document.getElementById('orders').click()"); js("document.getElementById('neworder').click()")
-        js("var n=document.getElementById('o-name');n.value='Test 35mm f/2';n.dispatchEvent(new Event('input',{bubbles:true}))")
+        js("var n=document.getElementById('o-name');n.value='Canon EF 35mm f/2 IS';n.dispatchEvent(new Event('input',{bubbles:true}))")
         js("document.getElementById('saveorder').click()")
         assertEquals("true", js("document.querySelectorAll('[data-arrive]').length===1"))
+        js("document.querySelector('[data-ship]').click()")
+        waitFor("/Shipped, on the way/.test(document.getElementById('main').innerText)")
         js("document.querySelector('[data-arrive]').click()")
         assertEquals("true", js("EquinoxNative.back()"))
-        waitFor("/Test 35mm/.test(document.querySelector('[data-part=lenses]').innerText)")
+        waitFor("/Canon EF 35mm/.test(document.querySelector('[data-part=lenses]').innerText)")
     }
 }

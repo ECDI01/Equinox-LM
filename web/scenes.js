@@ -55,15 +55,17 @@ function pic(sc,x,o={}){
  const clear=v=>v<.3?0:v;
  const bg=clear(f*f/(AP[x.a]*d*1000)/(36/crop)*400/3.2);
  const sub=typeof sc.sub==='function'?sc.sub(sec):sc.sub,deep=sc.deep?clear(sc.deep[1]*(1/AP[x.a]-1/(sc.deep[2]||8))):0;   // sharp from f/8, or from the scene's own f-number
- const mv=sc.v.map(v=>clear(Math.min(v*sec,110)/3.2));
+ const mv=sc.v.map(v=>clear(Math.min(v*sec*(sc.world?f/14:1),110)/3.2));
+ // a scene drawn as one wide view: a longer lens shows a smaller part of it
+ const z=sc.world?f/14:1,cam=h=>z===1||!h?h:`<g transform="translate(200 150) scale(${z.toFixed(3)}) translate(${-clamp(sc.mid[0],200/z,400-200/z).toFixed(2)} ${-clamp(sc.mid[1],150/z,300-150/z).toFixed(2)})">${h}</g>`;
  const shake=o.tripod?0:clear(clamp((2**((handT(f,crop,o.is)-x.t)/3)-1.3)*.55,0,7));
  const light=2**(clamp(sc.ev-sc.bias-setEV(x)-(o.nd||0),-6,6)*.5);
  const noise=clamp((x.s-9)*.022,0,.42);
- const back=o.zoom?`<g transform="translate(200 150) scale(${o.zoom.toFixed(3)}) translate(-200 -150)">${sc.bg}</g>`:sc.bg;
+ const back=o.zoom?`<g transform="translate(200 150) scale(${o.zoom.toFixed(3)}) translate(-200 -150)">${sc.bg}</g>`:cam(sc.bg);
  const F=(n,sd)=>`<filter id="${id}${n}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
  const use=(n,on)=>on?` filter="url(#${id}${n})"`:'';
  return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${sc.name}, shown at ${fA(x.a)}, ${fT(x.t)}, ${fS(x.s)}"><defs>${sc.clip?`<clipPath id="${id}c"><path d="${sc.clip}"/></clipPath>`:''}${F('b',bg.toFixed(1))}${F('m',mv.map(v=>v.toFixed(1)).join(' '))}${F('e',deep.toFixed(1))}${F('k',`${shake.toFixed(1)} ${(shake*.5).toFixed(1)}`)}<filter id="${id}n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2"/><feColorMatrix type="saturate" values=".5"/></filter></defs>
- <g style="filter:brightness(${light.toFixed(3)})">${back}<g${use('k',shake)}>${o.pan?`<g${use('m',mv[0])}>${back}</g>`:`<g${use('b',bg)}>${back}</g>`}<g${sc.clip?` clip-path="url(#${id}c)"`:''}><g${use('m',!o.pan&&(mv[0]||mv[1]))}>${sc.deep?`<g${use('e',deep)}>${sc.deep[0]}</g>`:''}${sub}</g></g></g></g>
+ <g style="filter:brightness(${light.toFixed(3)})">${back}<g${use('k',shake)}>${o.pan?`<g${use('m',mv[0])}>${back}</g>`:`<g${use('b',bg)}>${back}</g>`}<g${sc.clip?` clip-path="url(#${id}c)"`:''}><g${use('m',!o.pan&&(mv[0]||mv[1]))}>${sc.deep?`<g${use('e',deep)}>${cam(sc.deep[0])}</g>`:''}${cam(sub)}</g></g></g></g>
  ${noise?`<rect width="400" height="300" filter="url(#${id}n)" opacity="${noise.toFixed(2)}" style="mix-blend-mode:hard-light;pointer-events:none"/>`:''}
  ${o.thirds?'<path d="M133 0v300M267 0v300M0 100h400M0 200h400" stroke="#fff" stroke-width="1.500" pointer-events="none"/>':''}
  ${o.spot?`<g pointer-events="none" fill="none" stroke-width="2.500"><circle cx="${o.spot[0]}" cy="${o.spot[1]}" r="17" stroke="#000"/><circle cx="${o.spot[0]}" cy="${o.spot[1]}" r="15" stroke="#fff"/></g>`:''}</svg>`;

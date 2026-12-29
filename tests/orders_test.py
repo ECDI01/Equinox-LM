@@ -15,6 +15,9 @@ with sync_playwright() as p:
     over = lambda: q.evaluate('main.scrollWidth-main.clientWidth')
     start(); q.click('[data-tab=gear]'); shot('gear0'); q.click('#orders'); shot('empty'); q.click('#neworder')
     q.click('#saveorder'); assert 'Enter what' in T('#toast')
+    for n, want in {'Canon EF 50mm f/1.8 STM': '50,,1.8,', 'Canon RF 70-200mm F2.8 L IS': '70,200,2.8,', 'Nikon AF-S 85mm f/1.8G': '85,,1.8,', 'Canon EF-S 18-55mm f/3.5-5.6': '18,55,3.5,5.6',
+                    'Fujifilm XF 35 mm F2': '35,,2,', 'Tamron 90mm 1:2.8 VC': '90,,2.8,', 'f/4 24-105mm': '24,105,4,', 'Canon EF 50mm': '50,,,'}.items():
+        q.fill('#o-name', n); got = ','.join(q.input_value('#o-'+k) for k in ('f1', 'f2', 'n1', 'n2')); assert got == want, (n, got)
     q.fill('#o-name', 'Sigma 100-400mm f/5-6.3 DG OS'); assert [q.input_value('#o-'+k) for k in ('f1', 'f2', 'n1', 'n2')] == ['100', '400', '5', '6.3'] and q.is_checked('#o-is')
     shot('form')
     for k, v in dict(store='Lens Shop <b>', price='1,199.00', orderNo='A-1001', receiptNo='R-77', due=day(-1), refundBy=day(9), warranty=day(700), track='https://example.com/t/1', notes='Serial 123').items(): q.fill('#o-'+k, v)
@@ -23,8 +26,9 @@ with sync_playwright() as p:
     f.value.set_files('/tmp/receipt.jpg'); q.wait_for_selector('.rc img'); assert over() == 0; shot('form2')
     # the app is closed half way through: the draft and the receipt are still there
     start(); q.click('[data-tab=gear]'); assert q.input_value('#o-receiptNo') == 'R-77' and q.locator('.rc img').count() == 1
-    q.click('#saveorder'); m = main(); assert 'Late, expected' in m and '$1,199.00' in m and '<b>' in m; shot('list')
+    q.click('#saveorder'); m = main(); assert 'Not shipped yet, late, expected' in m and '$1,199.00' in m and '<b>' in m; shot('list')
     assert '100-400' not in q.evaluate("JSON.parse(localStorage['light-meter-preview-1']).lenses.map(l=>l.name).join()")
+    q.click('[data-ship]'); m = main(); assert 'Shipped, on the way' in m and 'On its way, late' in m and not q.locator('[data-ship]').count(); shot('shipped')
     q.locator('[data-arrive]').check(); m = main(); assert 'Arrived, in My gear' in m.replace('ARRIVED', 'Arrived') and '9 days left' in m, m; shot('arrived')
     assert q.evaluate('EquinoxNative.back()'); assert 'Sigma 100-400mm' in T('[data-part=lenses]'); q.evaluate("document.querySelector('[data-part=lenses]').scrollIntoView({block:'center'})"); shot('gear')
     q.click('[data-tab=meter]'); opt = q.locator('#lens option', has_text='Sigma').get_attribute('value'); q.select_option('#lens', opt); assert 'Sigma' in T('#about')
@@ -34,8 +38,8 @@ with sync_playwright() as p:
     q.click('.rc button'); assert q.locator('#sheet img').count(); assert q.evaluate('EquinoxNative.back()')
     q.click('#editorder'); q.fill('#o-price', '1099'); q.click('#saveorder'); assert '$1099' in main()
     # untick, tick, return, and keep
-    q.locator('#main [data-arrive]').uncheck(); st = lambda: q.evaluate("(s=>[s.lenses.length,s.orders[0].status,s.lens<s.lenses.length])(JSON.parse(localStorage['light-meter-preview-1']))")
-    assert st() == [5, 'way', True]; q.locator('#main [data-arrive]').check(); assert st() == [6, 'here', True]
+    q.click('#st-way'); st = lambda: q.evaluate("(s=>[s.lenses.length,s.orders[0].status,s.lens<s.lenses.length])(JSON.parse(localStorage['light-meter-preview-1']))")
+    assert st() == [5, 'way', True]; q.click('#st-new'); assert st() == [5, 'new', True] and 'Date shipped' not in main(); q.click('#st-way'); assert 'Date shipped' in main(); q.click('#st-here'); assert st() == [6, 'here', True]
     q.click('#returned'); assert st() == [5, 'returned', True] and 'Returned' in main(); q.click('#unreturn'); assert st() == [6, 'here', True]
     # something that isn't a lens, and a lens with no numbers
     q.click('[data-act=orderup]'); q.click('#neworder'); q.click('#ot-other'); q.fill('#o-name', 'Carbon tripod'); q.click('#saveorder')
