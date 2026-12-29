@@ -1,4 +1,4 @@
-"""Everything needed for a shot must fit on one screen: meter and all 30 practice shots."""
+"""Everything needed for a shot must fit on one screen: meter and all 40 practice shots."""
 import sys, base64, io
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -23,12 +23,12 @@ with sync_playwright() as p:
         ring = q.locator('.ring').bounding_box(); assert abs(ring['x']+ring['width']/2-(bx['x']+bx['width']/2+60)) < 2 and abs(s['y']-.5) < .02, (ring, s)
         q.click('#about'); q.wait_for_timeout(100); assert not q.evaluate(SEEN, '.mini,#lens'); q.screenshot(path=f'/tmp/fa{w}x{h}.png')
         small = 999
-        for n in range(1, 31):
+        for n in range(1, 41):
             q.click('[data-tab=practice]')
             if q.locator('[data-act=tasks]').count(): q.click('[data-act=tasks]')
             q.click(f'[data-task=t{n}]'); out = q.evaluate(SEEN, '.vf,.scale,.kit,.slide,#shoot'); small = min(small, q.locator('.vf').bounding_box()['height'])
             assert not out or not strict, (n, out)
-            if n in (11, 13, 16, 24, 28): q.screenshot(path=f'/tmp/fp{n}_{w}x{h}.png')
+            if n in (11, 13, 16, 24, 28, 31, 37, 40): q.screenshot(path=f'/tmp/fp{n}_{w}x{h}.png')
             q.click('#shoot'); out = q.evaluate(SEEN, '.vf,[data-act=retry],.checks li'); assert not out or not strict, (n, 'result', out)
             if n == 13: q.screenshot(path=f'/tmp/fr{n}_{w}x{h}.png')
             q.click('[data-act=retry]')

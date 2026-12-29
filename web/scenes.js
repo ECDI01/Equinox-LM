@@ -51,6 +51,7 @@ let picN=0;
 // Draw a scene as the DSLR would record it with settings x = {a,t,s}.
 // o: {focal, dist, crop, tripod, is, spot:[x,y], thirds}
 function pic(sc,x,o={}){
+ if(sc.studio)return studioPic(sc,x);
  const id='p'+picN++,f=o.focal||sc.focal,d=o.dist||sc.dist,crop=o.crop||1,sec=secs(x.t);
  const clear=v=>v<.3?0:v;
  const bg=clear(f*f/(AP[x.a]*d*1000)/(36/crop)*400/3.2);

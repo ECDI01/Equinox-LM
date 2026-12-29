@@ -107,14 +107,16 @@ learn:{
 practice:{
  shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad"><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan,focal:t.start.f})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}</small></span></button></li>`).join('')}</ul></div>`;
   const t=TASKS.find(t=>t.id===S.task),x=S.try;
-  return `<div class="fit prac${x.l?' lensed':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">All shots</button></div><p class="brief">${t.brief}</p></div>
-  <div class="scale" data-part="scale" role="img" aria-label="Your camera’s meter"></div>
+  return `<div class="fit prac${x.l||x.k?' lensed':''}${x.k&&S.checked?' tight':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">All shots</button></div><p class="brief">${t.brief}</p></div>
+  <div class="scale" data-part="scale" role="img" aria-label="${x.k?'Flash meter':'Your camera’s meter'}"></div>
   ${x.l?`<div class="kit" role="group" aria-label="Lens">${Object.entries(KIT).map(([k,l])=>`<button id="kit-${k}" data-kit="${k}" aria-pressed="${x.l===k}"><b>${l.name}</b><small>${l.f1===l.f2?l.f1:l.f1+'–'+l.f2} mm</small></button>`).join('')}</div>
   <div class="slide"${KIT[x.l].f1===KIT[x.l].f2?' style="visibility:hidden"':''}><label for="try-f">Zoom</label><input type="range" id="try-f" min="70" max="300" step="5" value="${x.f}"><b class="num" data-part="vmm"></b></div>`:''}
-  ${[['a','Aperture',x.l?kitMin(x):t.a0,27],['t','Shutter',T0,39],['s','ISO',0,24]].map(([k,n,lo,hi])=>`<div class="slide"><label for="try-${k}">${n}</label><input type="range" id="try-${k}" min="${lo}" max="${hi}" value="${x[k]}"><b class="num" data-part="v${k}"></b></div>`).join('')}
+  ${x.k?`<div class="kit" role="group" aria-label="Light">${t.lights.map(k=>`<button id="light-${k}" data-light="${k}" aria-pressed="${x.k===k}"><b>${LIGHTS[k][0]}</b><small>${LIGHTS[k][1]}</small></button>`).join('')}</div>
+  <div class="slide"><label for="try-p">Power</label><input type="range" id="try-p" min="-21" max="0" step="3" value="${x.p}"><b class="num" data-part="vp"></b></div>`:''}
+  ${[['a','Aperture',x.l?kitMin(x):t.a0??9,27],['t','Shutter',T0,39],['s','ISO',0,24]].map(([k,n,lo,hi])=>`<div class="slide"><label for="try-${k}">${n}</label><input type="range" id="try-${k}" min="${lo}" max="${hi}" value="${x[k]}"><b class="num" data-part="v${k}"></b></div>`).join('')}
   <button class="big red" id="shoot" data-act="shoot">Take the photo</button></div>`}</div>`},
- parts(){if(!S.task)return{};const t=TASKS.find(t=>t.id===S.task),s=taskScene(t),x=S.try,m=clamp(setEV(x)-s.ev,-3.4,3.4);
-  return{vf:pic(s,x,{tripod:t.tripod||t.pan,pan:t.pan,focal:x.f}),vmm:x.f+' mm',va:fA(x.a),vt:fT(x.t),vs:fS(x.s).slice(4),
+ parts(){if(!S.task)return{};const t=TASKS.find(t=>t.id===S.task),s=taskScene(t),x=S.try,m=clamp(s.studio?-offBy(s,x):setEV(x)-s.ev,-3.4,3.4);
+  return{vf:pic(s,x,{tripod:t.tripod||t.pan,pan:t.pan,focal:x.f}),vmm:x.f+' mm',vp:fP(x.p),va:fA(x.a),vt:fT(x.t),vs:fS(x.s).slice(4),
   scale:Array.from({length:19},(_,i)=>`<i class="${i%3?'s':''}" style="left:${i/18*100}%"></i>`).join('')+[-3,-2,-1,0,1,2,3].map(n=>`<span style="left:${(n+3)/6*100}%">${n>0?'+'+n:String(n).replace('-','−')}</span>`).join('')+`<u style="left:${clamp((-m+3)/6*100,-2,102)}%"></u>`,
   res:S.checked?judge(t,s,x):''}}},
 
@@ -318,11 +320,11 @@ const THUMBS={modes:['street',{a:15,t:30,s:0}],spot:['cafe',{a:5,t:18,s:5}],gold
 const PEEK={crop:1,fireworks:6,milkyway:20,unsharp:3,contrast:-4,panning:15,bw:100,aperture:5,shutter:18,iso:18,comp:5,histogram:6,wb:62,depth:2,lenses:100,nd:6,action:30};
 function thumb(l){const t=THUMBS[l.id];return l.demo?.ball?ball(65):t?pic(SCENES[t[0]],t[1],{tripod:true}):demoPic(l,PEEK[l.id])}
 function judge(t,s,x){
- const err=s.ev-s.bias-setEV(x),okE=Math.abs(err)<=.5;
+ const err=offBy(s,x),okE=Math.abs(err)<=.5;
  const list=[[ 'Brightness is right',okE,`The photo is ${stops(Math.round(Math.abs(err)*3))} too ${err>0?'bright':'dark'}.${' '+(t.tip||s.tip||'Bring the red marker to 0.')}`],...t.want.map(([n,f,h])=>[n,f(x),typeof h==='function'?h(x):h])];
  const ok=list.every(l=>l[1]);
- return `<div><div class="row"><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3><button class="link" data-act="tasks">All shots</button></div><p class="num used">${fA(x.a)} &nbsp; ${fT(x.t)} &nbsp; ${fS(x.s)}${x.l?` &nbsp; ${x.f} mm`:''}</p></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<div class="two"><button class="ghost" data-act="answer">Show answer</button><button class="big" data-act="retry">Try again</button></div>'}`}
-const solved=(t,s,x)=>Math.abs(s.ev-s.bias-setEV(x))<=.5&&t.want.every(w=>w[1](x));
+ return `<div><div class="row"><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3><button class="link" data-act="tasks">All shots</button></div><p class="num used">${fA(x.a)} &nbsp; ${fT(x.t)} &nbsp; ${fS(x.s)}${x.l?` &nbsp; ${x.f} mm`:''}${x.k?` &nbsp; ${LIGHTS[x.k][0]}, ${fP(x.p)}${x.p?'':' power'}`:''}</p></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<div class="two"><button class="ghost" data-act="answer">Show answer</button><button class="big" data-act="retry">Try again</button></div>'}`}
+const solved=(t,s,x)=>Math.abs(offBy(s,x))<=.5&&t.want.every(w=>w[1](x));
 
 // ---- drawing
 function paint(){
@@ -429,6 +431,7 @@ document.addEventListener('click',e=>{
  else if(d.shape){card.shape=d.shape;pressed();drawCard()}
  else if(d.lesson){setLesson(d.lesson);open('learn')}
  else if(d.ans){S.answer=+d.ans;if(S.answer===LESSONS.find(l=>l.id===S.lesson).r)S.done[S.lesson]=true;paint()}
+ else if(d.light){S.try.k=d.light;S.checked=false;open('practice');$('light-'+d.light).focus({preventScroll:true})}
  else if(d.kit){const x=S.try,l=KIT[d.kit];x.l=d.kit;x.f=l.f1;x.a=Math.max(x.a,kitMin(x));S.checked=false;open('practice');$('kit-'+d.kit).focus({preventScroll:true})}
  else if(d.task){setTask(d.task);open('practice')}
  else if(d.rm){const i=+d.rm,o=order(S.lenses[i].order);if(o)o.gone=true;dropLens(i);open('gear',false)}
