@@ -17,12 +17,19 @@ function slowFilm(d,t){                    // corrected seconds, or null when th
  const P=d.pts;if(t<=P[0][0])return t;if(t>P.at(-1)[0])return null;
  const i=P.findIndex(q=>t<=q[0]),[a,b]=P[i-1],[c,e]=P[i],w=Math.log(t/a)/Math.log(c/a);return b*(e/b)**w}
 
+// Memory cards. Photo sizes are megabytes for each megapixel, averaged from the tables in Nikon's Z 6 and D850 and Canon's EOS R manuals.
+const RAW=1.1,JPG=.42,FILES={raw:['RAW',RAW],rawj:['RAW + JPEG fine',RAW+JPG],jf:['JPEG fine',JPG],jn:['JPEG normal',.23],jb:['JPEG basic',.09],craw:['Compact RAW',.57],crawj:['Compact RAW + JPEG',.57+JPG],uraw:['Uncompressed RAW',1.95],urawj:['Uncompressed RAW + JPEG',1.95+JPG]};
+const CLIPS={hd:['Full HD, 25/30p',30],hd50:['Full HD, 50/60p',60],k4:['4K, 25/30p',120],k450:['4K, 50/60p',200],all:['4K All-I',480],k8:['8K, 25/30p',400]};
+const CARDS=[8,16,32,64,128,256,512,1024,2048],cardN=g=>g<1024?g+' GB':g/1024+' TB';
+const cardMB=g=>(g<1024?g:g/1024*1000)*1000*.95;      // cameras keep about 5% for themselves
+const clipMB=(mbps,min)=>mbps/8*60*min;
+
 function MoreTools(S,{$,esc,opts,page,row,go,paint,toast,copy,tell,SENSORS,num,runFor}){
 const FULL=[['1','Full frame'],...SENSORS],far=v=>.3*10**(v/24),bad=t=>`<p class="bad">${t}</p>`;
 const field=(k,label,extra='')=>{const[g,n]=k.split('.');return `<label>${label}<input type="text" inputmode="decimal" id="${g}-${n}" data-f="${k}" value="${esc(S[g][n])}"${extra}></label>`};
 const pick=(k,label,list)=>{const[g,n]=k.split('.');return `<label>${label}<select id="${g}-${n}" data-f="${k}">${opts(list,S[g][n])}</select></label>`};
 const slide=(k,label,min,max,step=1)=>{const[g,n]=k.split('.');return `<label for="${g}-${n}"><span class="row"><span>${label}</span><b class="num" data-part="${g}${n}v"></b></span></label><input type="range" id="${g}-${n}" data-f="${k}" min="${min}" max="${max}" step="${step}" value="${S[g][n]}">`};
-const seg=(k,label,list)=>{const[g,n]=k.split('.');return `<div class="seg" role="group" aria-label="${label}">${list.map(([v,t])=>`<button id="${g}-${n}-${v}" data-pickf="${k}.${v}" aria-pressed="${S[g][n]===v}">${t}</button>`).join('')}</div>`};
+const seg=(k,label,list)=>{const[g,n]=k.split('.');return `<div class="seg${list.length===3?' three3':''}" role="group" aria-label="${label}">${list.map(([v,t])=>`<button id="${g}-${n}-${v}" data-pickf="${k}.${v}" aria-pressed="${S[g][n]===v}">${t}</button>`).join('')}</div>`};
 const big=(top,v,note='')=>`<p>${top}</p><p class="time num">${v}</p>${note?`<p class="mute">${note}</p>`:''}`;
 
 // ---- star photos
@@ -83,10 +90,29 @@ function filmParts(){const r=roll();
  return{shots:r.shots.map((s,i)=>`<div class="saved"><span><b>${i+1}. f/${AP[s.a]}, ${tN(s.t)}</b>${s.note?`<br>${esc(s.note)}`:''}<br><small class="mute">${esc(s.when)}</small></span><button class="link" id="sx${i}" data-delshot="${i}" aria-label="Delete shot ${i+1}">Delete</button></div>`).reverse().join('')}}
 const rollText=r=>[`${r.name}, shot at ISO ${r.iso}`,`Loaded ${nice(r.at)}`,r.note,'',...r.shots.map((s,i)=>`${i+1}. f/${AP[s.a]}, ${tN(s.t)}${s.note?', '+s.note:''} (${s.when})`),'','Logged with Equinox LM'].filter((x,i)=>x||i>2).join('\n');
 
+// ---- SD card: how many photos or how much video fits
+const vids=()=>[...Object.entries(CLIPS).map(([k,c])=>[k,`${c[0]} (${c[1]} Mbps)`]),['own','My own bit rate']],many=n=>Math.floor(n).toLocaleString('en-AU'),mbSay=x=>x<1?'under 1 MB':x<10?`${x.toFixed(1)} MB`:x<1000?`${Math.round(x)} MB`:x<1e6?`${(x/1000).toFixed(x<1e4?1:0)} GB`:`${(x/1e6).toFixed(1)} TB`;
+const mins=m=>m<1?`${Math.floor(m*60)} s`:m<60?`${Math.floor(m)} min`:`${Math.floor(m/60).toLocaleString('en-AU')} h${Math.floor(m%60)?` ${Math.floor(m%60)} min`:''}`;
+function sdShell(){const w=S.sd.way,ph=w!=='video',vi=w!=='photo';
+ return page('SD card',`${seg('sd.way','What to store',[['photo','Photos'],['video','Video'],['both','Both']])}${w==='both'?`<div class="two">${field('sd.photos','Photos to take')}${field('sd.min','Video, minutes')}</div><div data-part="sd" aria-live="polite"></div>`:''}<div class="two">${pick('sd.g','Card size',CARDS.map(g=>[g,cardN(g)]))}${pick('sd.n','Number of cards',[1,2,3,4,5,6,8,10].map(n=>[n,n]))}</div>
+ ${ph?`<div class="two">${field('sd.mp','Megapixels')}${pick('sd.kind','File type',Object.entries(FILES).map(([k,f])=>[k,f[0]]))}</div>`:''}${vi?`<div class="${S.sd.clip==='own'?'two':''}">${pick('sd.clip','Video quality',vids())}${S.sd.clip==='own'?field('sd.mbps','Bit rate, Mbps'):''}</div>`:''}
+ ${w==='both'?'':'<div data-part="sd" aria-live="polite"></div>'}
+ ${ph?`${field('sd.own','Size of one photo from your camera, MB (optional)',' placeholder="Worked out for you"')}<p class="mute">For the closest answer, look at the size of a photo you have already taken and enter it here. For RAW + JPEG, add the two together.</p>`:''}
+ <p class="mute">These are estimates. Busy, detailed or high-ISO photos make bigger files, and your camera’s own counter may show a lower number to be safe.</p>`)}
+function sdParts(){const s=S.sd,w=s.way,ph=w!=='video',vi=w!=='photo',room=cardMB(+s.g)*s.n,mp=num(s.mp),own=s.own===''?null:num(s.own),rate=s.clip==='own'?num(s.mbps):CLIPS[s.clip][1],where=+s.n===1?`a ${cardN(+s.g)} card`:`${s.n} × ${cardN(+s.g)} cards`;
+ if(ph&&own==null&&!(mp>=1&&mp<=200))return{sd:bad('Enter your camera’s megapixels, from 1 to 200.')};if(ph&&own!=null&&!(own>=.1&&own<=1000))return{sd:bad('Enter a photo size from 0.1 to 1000 MB, or leave it empty.')};if(vi&&!(rate>=1&&rate<=10000))return{sd:bad('Enter a bit rate from 1 to 10000 Mbps.')};
+ const one=own??mp*FILES[s.kind][1],V=[10,30,60,90].find(v=>rate/8<=v),speed=row('Card speed','At least '+(V?'V'+V:'V90'))+(V?'':'<p class="mute">This is faster than SD cards are rated for. Check which card your camera needs.</p>');
+ if(w==='photo')return{sd:`<div class="rec">${big(`Photos on ${where}`,many(room/one))}${row('One photo','About '+mbSay(one))}</div>${own==null?`<div class="rec"><h3>Every file type at ${esc(s.mp)} MP</h3>${Object.entries(FILES).map(([k,f])=>row(f[0]+(k===s.kind?' (chosen)':''),many(room/(mp*f[1])))).join('')}</div>`:''}`};
+ if(w==='video')return{sd:`<div class="rec">${big(`Video on ${where}`,mins(room/clipMB(rate,1)))}${row('One hour uses',mbSay(clipMB(rate,60)))}${speed}</div><div class="rec"><h3>Every quality</h3>${Object.values(CLIPS).map(c=>row(c[0],mins(room/clipMB(c[1],1)))).join('')}</div>`};
+ const n=num(s.photos||0),m=num(s.min||0);if(!(n>=0&&n<=1e6&&m>=0&&m<=1e5))return{sd:bad('Enter how many photos and how many minutes of video you plan to take.')};
+ const use=n*one+clipMB(rate,m),left=room-use,fit=CARDS.find(g=>cardMB(g)>=use),need=Math.ceil(use/cardMB(+s.g));
+ return{sd:`<div class="rec"><p>You need about</p><p class="time num">${mbSay(use)}</p><p class="${left>=0?'good':'bad'}"><b>${left>=0?`That fits on ${where}.`:`That is too much for ${where}.`}</b></p><div class="bar" style="display:block;padding:0;border:0;margin-bottom:10px"><i style="width:${Math.min(100,use/room*100)}%"></i></div>
+ ${left>=0?row('Room left',mbSay(left))+row('Enough for',`${many(left/one)} more photos, or ${mins(left/clipMB(rate,1))} of video`):row(`${cardN(+s.g)} cards needed`,need.toLocaleString('en-AU'))+(fit?row('Or one card of',cardN(fit)):'')}${row('Photos use',mbSay(n*one))}${row('Video uses',mbSay(clipMB(rate,m)))}${m>0?speed:''}</div>`}}
+
 const set=(k,v)=>{const[g,n]=k.split('.');S[g][n]=v};
 return{
- LIST:{star:['Star photos','Longest shutter before stars trail'],lapse:['Time-lapse','How many photos, how often, how long'],flash:['Flash','The aperture for your flash and distance'],fov:['Field of view','What each lens fits in the frame'],film:['Film','Shot log for each roll, and slow exposures']},
- SHELL:{star:starShell,lapse:lapseShell,flash:flashShell,fov:fovShell,film:filmShell},PARTS:{star:starParts,lapse:lapseParts,flash:flashParts,fov:fovParts,film:filmParts},
+ LIST:{sd:['SD card','How many photos and how much video will fit'],star:['Star photos','Longest shutter before stars trail'],lapse:['Time-lapse','How many photos, how often, how long'],flash:['Flash','The aperture for your flash and distance'],fov:['Field of view','What each lens fits in the frame'],film:['Film','Shot log for each roll, and slow exposures']},
+ SHELL:{sd:sdShell,star:starShell,lapse:lapseShell,flash:flashShell,fov:fovShell,film:filmShell},PARTS:{sd:sdParts,star:starParts,lapse:lapseParts,flash:flashParts,fov:fovParts,film:filmParts},
  back(){if(S.tool==='film'&&S.film.tab==='log'&&roll()){S.film.roll=null;go('film');return true}return false},
  acts:{
   newroll(){const name=$('r-name').value.trim(),iso=$('r-iso').value.trim();if(!name){toast('Type the film’s name first.');return}const r={id:Date.now().toString(36),name,iso:iso||'as on the box',max:+$('r-max').value,note:$('r-note').value.trim(),at:today(),shots:[],done:false};S.rolls.unshift(r);S.film.roll=r.id;go('film')},
@@ -100,5 +126,5 @@ return{
   else if(d.fovlens){const l=S.lenses[d.fovlens];S.fov.f=String(l.f1);go('fov')}
   else if(d.roll){sure=null;S.film.roll=d.roll;go('film')}
   else if(d.delshot){roll().shots.splice(+d.delshot,1);go('film',false)}else return false;return true},
- input(t){if(!t.dataset.f)return false;set(t.dataset.f,t.type==='range'?+t.value:t.value.trim());paint();return true}}
+ input(t){if(!t.dataset.f)return false;set(t.dataset.f,t.type==='range'?+t.value:t.value.trim());if(t.id==='sd-clip'){go('sd',false);$('sd-clip').focus({preventScroll:true})}else paint();return true}}
 }

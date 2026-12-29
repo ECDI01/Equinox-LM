@@ -128,6 +128,9 @@ class MeterTest {
         assertEquals("true", js("EquinoxNative.back()"))
         waitFor("document.querySelector('[data-roll]')")
         js("document.querySelector('[data-act=alltools]').click()")
+        js("document.getElementById('tool-sd').click()")
+        waitFor("/[\\d,]{3,}/.test(document.querySelector('[data-part=sd] .time').innerText)")
+        js("document.querySelector('[data-act=alltools]').click()")
         js("document.getElementById('tool-fov').click()")
         waitFor("document.querySelector('svg.fov').getBoundingClientRect().height>100")
     }
