@@ -1,16 +1,16 @@
 // Lesson photos, kept in this browser only. Falls back to memory when storage is blocked.
-const Photos={list:[],urls:{},db:null,temp:false,
+const Photos={list:[],receipts:[],urls:{},db:null,temp:false,
  async load(){
   try{this.db=await new Promise((ok,no)=>{const r=indexedDB.open('equinox-lm',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
    this.list=await new Promise((ok,no)=>{const r=this.db.transaction('photos').objectStore('photos').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   }catch{this.temp=true}
-  this.list.sort((a,b)=>a.at-b.at)},
+  this.list.sort((a,b)=>a.at-b.at);this.receipts=this.list.filter(p=>p.order);this.list=this.list.filter(p=>!p.order)},
  async write(fn){if(this.db)try{await new Promise((ok,no)=>{const t=this.db.transaction('photos','readwrite');fn(t.objectStore('photos'));t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});return}catch{}
   this.temp=true},
  url(p){return this.urls[p.id]||(this.urls[p.id]=URL.createObjectURL(p.blob))},
  async add(file,info){
   let ex=null;try{ex=readExif(await file.arrayBuffer())}catch{}
-  const src=await createImageBitmap(file),k=Math.min(1,1400/Math.max(src.width,src.height)),c=document.createElement('canvas');
+  const src=await createImageBitmap(file),k=Math.min(1,(info.order?2000:1400)/Math.max(src.width,src.height)),c=document.createElement('canvas');
   c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,0,0,c.width,c.height);src.close();
   const s=document.createElement('canvas');s.width=s.height=128;const h=s.getContext('2d',{willReadFrequently:true});h.drawImage(c,0,0,128,128);
@@ -18,8 +18,8 @@ const Photos={list:[],urls:{},db:null,temp:false,
   for(let i=0;i<d.length;i+=4){sum+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];if(d[i]>250&&d[i+1]>250&&d[i+2]>250)cut++;r+=d[i];b+=d[i+2]}
   const n=d.length/4,blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.86));
   const p={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),at:Date.now(),...info,w:c.width,h:c.height,blob,ex,light:sum/n,cut:cut/n,warm:Math.log2((r+n)/(b+n))};
-  this.list.push(p);await this.write(o=>o.put(p));return p},
- async remove(id){this.list=this.list.filter(p=>p.id!==id);if(this.urls[id]){URL.revokeObjectURL(this.urls[id]);delete this.urls[id]}await this.write(o=>o.delete(id))}
+  (p.order?this.receipts:this.list).push(p);await this.write(o=>o.put(p));return p},
+ async remove(id){this.list=this.list.filter(p=>p.id!==id);this.receipts=this.receipts.filter(p=>p.id!==id);if(this.urls[id]){URL.revokeObjectURL(this.urls[id]);delete this.urls[id]}await this.write(o=>o.delete(id))}
 };
 const expo=e=>`f/${+e.n.toFixed(1)}, ${e.t<.3?'1/'+Math.round(1/e.t):+e.t.toFixed(1)} s, ISO ${e.iso}`;
 // Plain-language differences of photo b compared with photo a

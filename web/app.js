@@ -5,10 +5,10 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- saved:[],done:{},shot:{},tasks:{},cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(!SCENES[S.scene]){S.scene='park'}
-if(Native.on)S.hold=S.spot=S.manual=null;
+if(Native.on){S.hold=S.spot=S.manual=null;if(S.page!=='form')S.page=null}
 let photo=null,picked=null;           // a real photo lasts only while the page is open
 let target=null,cmp={a:null,b:null,w:50},viewing=null;
 // live camera: ev from the camera, inc from the front light sensor
@@ -116,11 +116,11 @@ practice:{
   res:S.checked?judge(t,s,x):''}}},
 
 gear:{
- shell:()=>head('My gear','The app only suggests settings your camera and lenses can use.')+`<div class="pad">
+ shell:()=>gearPage()??head('My gear','The app only suggests settings your camera and lenses can use.')+`<div class="pad"><button class="ghost next" id="orders" data-act="orders"><span>Orders and deliveries<small>${(n=>n?n+' on the way':S.orders.length?'Nothing on the way':'Log a purchase and tick it when it arrives')(S.orders.filter(o=>o.status==='way').length)}</small></span></button>
  <label>Camera<select id="body" data-set="body">${opts(Object.entries(BODIES).map(([k,b])=>[k,b.name]),S.body)}</select></label>
  <div class="two"><label>Lowest ISO<select id="sMin" data-set="sMin">${opts([-3,0,3].map(s=>[s,fS(s).slice(4)]),S.sMin)}</select></label><label>Highest ISO you accept<select id="sMax" data-set="sMax">${opts([12,15,18,21,24,27].map(s=>[s,fS(s).slice(4)]),S.sMax)}</select></label></div>
  <label>Fastest shutter speed<select id="tMax" data-set="tMax">${opts([[36,'1/4000'],[39,'1/8000']],S.tMax)}</select></label>
- <div class="sec"><h3>Lenses</h3></div><div data-part="lenses"></div>
+ <div class="sec"><h3>Lenses</h3></div><div data-part="lenses"></div>${extras().length?`<div class="sec"><h3>Other gear</h3></div><div>${extras().map(o=>`<div class="saved"><span>${esc(o.name)}${o.type==='lens'?'<br><small class="mute">Add its length and f-number to use it on the Meter screen.</small>':''}</span><button class="link" data-order="${o.id}">Details</button></div>`).join('')}</div>`:''}
  <p class="fld">Add a lens</p><div class="two"><label>Shortest, mm<input type="number" id="l-f1" min="8" max="800" placeholder="100"></label><label>Longest, mm<input type="number" id="l-f2" min="8" max="800" placeholder="100"></label></div>
  <div class="two"><label>Widest f-number<input type="number" id="l-n1" min="1" max="8" step="0.1" placeholder="2.8"></label><label>At longest zoom<input type="number" id="l-n2" min="1" max="8" step="0.1" placeholder="2.8"></label></div>
  <label class="tog"><input type="checkbox" id="l-is">Has image stabilisation</label><button class="ghost" id="addlens" data-act="addlens">Add lens</button>
@@ -128,10 +128,85 @@ gear:{
  <div class="three"><label>Aperture<select id="cal-a">${opts(AP.slice(0,28).map((_,i)=>[i,fA(i)]),S.calIn.a)}</select></label><label>Shutter<select id="cal-t">${opts(SH.map((n,i)=>[i+T0,n]),S.calIn.t)}</select></label><label>ISO<select id="cal-s">${opts(IS.map((n,i)=>[i+S0,n.toLocaleString('en-US')]),S.calIn.s)}</select></label></div>
  <div data-part="cal"></div>
  <div class="sec"><h3>Saved settings</h3></div><div data-part="saved"></div></div>`,
- parts(){const raw=rawEV(),off=Math.round((setEV(S.calIn)-raw)*3),big=Math.abs(off)>9;
-  return{lenses:S.lenses.map((l,i)=>`<div class="saved"><span>${esc(l.name)}</span>${S.lenses.length>1?`<button class="link" id="rm${i}" data-rm="${i}" aria-label="Remove ${esc(l.name)}">Remove</button>`:''}</div>`).join(''),
+ parts(){if(S.page==='form'&&S.draft)return{rcpt:thumbs(S.draft.id)||'<p class="mute" style="grid-column:1/-1">None yet. A photo or a screenshot of the email works.</p>'};if(gearPage())return{};const raw=rawEV(),off=Math.round((setEV(S.calIn)-raw)*3),big=Math.abs(off)>9;
+  return{lenses:S.lenses.map((l,i)=>`<div class="saved"><span>${esc(l.name)}</span>${order(l.order)?`<button class="link" data-order="${l.order}" aria-label="Purchase details for ${esc(l.name)}">Details</button>`:''}${S.lenses.length>1?`<button class="link" id="rm${i}" data-rm="${i}" aria-label="Remove ${esc(l.name)}">Remove</button>`:''}</div>`).join(''),
   cal:`<p>The phone reads EV ${raw.toFixed(1)} and your DSLR reads EV ${setEV(S.calIn).toFixed(1)}. ${big?'<span class="bad">That is more than 3 stops apart, so check that both point at the same thing.</span>':`The difference is <b>${signed(off)}</b>.`}</p><p class="mute">${S.cal?`Correction in use: ${signed(S.cal)}.`:'No correction in use.'}</p><button class="ghost" id="calon" data-act="calon"${big?' disabled':''}>Use this correction</button>${S.cal?'<button class="link" id="caloff" data-act="caloff">Remove correction</button>':''}`,
   saved:S.saved.length?S.saved.map((s,i)=>`<div class="saved"><span><b class="num">${esc(s.v)}</b><br><small class="mute">${esc(s.n)}</small></span><button class="link" id="ds${i}" data-ds="${i}">Delete</button></div>`).join(''):'<p class="mute">Settings you save from the Meter screen appear here.</p>'}}}
+};
+// ---- orders and deliveries
+const ORDER=[['store','Shop','text','Shop name or website'],['price','Price paid','text','899.00'],['orderNo','Order number','text',''],['receiptNo','Receipt or invoice number','text',''],['ordered','Date ordered','date',''],['due','Expected delivery','date',''],['track','Tracking number or link','text',''],['refundBy','Refund or return by','date',''],['warranty','Warranty until','date',''],['notes','Notes','area','Serial number, who you spoke to, return terms']];
+const order=id=>S.orders.find(o=>o.id===id),rcpts=id=>Photos.receipts.filter(p=>p.order===id);
+const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const daysTo=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
+const nice=d=>new Date(d+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const money=v=>/^[\d.,\s]+$/.test(v)?'$'+v.trim():v;
+const shown=(o,k)=>k==='price'?money(o[k]):ORDER.find(f=>f[0]===k)[2]==='date'?nice(o[k]):o[k];
+// "Canon EF 24-70mm f/2.8L IS" gives the length, widest f-number and stabilisation
+function readLens(s){const f=s.match(/(\d{1,3})(?:\s*(?:mm)?\s*[-–]\s*(\d{1,3}))?\s*mm/i),n=s.match(/(?:f\s*\/?\s*|1:)(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?/i);
+ return{f1:f?f[1]:'',f2:f&&f[2]||'',n1:n?n[1]:'',n2:n&&n[2]||'',is:/\b(IS|VR|OS|VC|OSS|OIS)\b/.test(s)||/stabili[sz]/i.test(s)}}
+function lensOf(o){const v=k=>parseFloat(o[k]),f1=v('f1'),f2=v('f2')||f1,n1=v('n1'),n2=v('n2')||n1;
+ return f1>=8&&f2>=f1&&f2<=800&&n1>=1&&n1<=8&&n2>=n1&&n2<=8?{f1,f2,n1,n2,is:!!o.is}:null}
+function dropLens(i){S.lenses.splice(i,1);setLens(i<S.lens?S.lens-1:Math.min(S.lens,S.lenses.length-1))}
+// keep the lens list in step with an order: there once it arrives, gone if it is unticked or returned
+function syncGear(o){const i=S.lenses.findIndex(l=>l.order===o.id),l=o.type==='lens'&&o.status==='here'&&!o.gone&&lensOf(o);
+ if(l){l.name=o.name;l.order=o.id;if(i<0)S.lenses.push(l);else{S.lenses[i]=l;if(i===S.lens)setLens(i)}}
+ else if(i>=0){if(S.lenses.length>1)dropLens(i);else delete S.lenses[i].order}}
+const extras=()=>S.orders.filter(o=>o.status==='here'&&!o.gone&&!S.lenses.some(l=>l.order===o.id));
+function when(o){
+ if(o.status==='returned')return'Returned';
+ if(o.status==='here'){if(!o.refundBy)return'Arrived'+(o.arrived?' '+nice(o.arrived):'');const n=daysTo(o.refundBy);return n<0?`Refund period ended ${nice(o.refundBy)}`:`Refund until ${nice(o.refundBy)}${n<15?n===0?', last day today':`, ${n} day${n>1?'s':''} left`:''}`}
+ if(!o.due)return'On its way';const n=daysTo(o.due);return n<0?`Late, expected ${nice(o.due)}`:n===0?'Expected today':`Expected ${nice(o.due)}`}
+const orderRow=o=>`<div class="ord"><input type="checkbox" id="ar-${o.id}" data-arrive="${o.id}"${o.status==='here'?' checked':''}${o.status==='returned'?' disabled':''} aria-label="${esc(o.name)} has arrived"><button id="od-${o.id}" data-order="${o.id}"><b>${esc(o.name)}</b><small>${[o.store,o.price&&money(o.price)].filter(Boolean).map(esc).join(', ')}</small><small class="${o.status==='way'&&o.due&&daysTo(o.due)<0?'bad':''}">${when(o)}</small></button></div>`;
+function ordersShell(){const by=s=>S.orders.filter(o=>o.status===s),part=(t,l)=>l.length?`<div class="sec"><h3>${t}</h3></div><div>${l.map(orderRow).join('')}</div>`:'';
+ const way=by('way').sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+ return `<div class="pad"><button class="link" data-act="orderup">My gear</button><h2 style="font-size:32px;margin:0">Orders and deliveries</h2>
+ <button class="big red" id="neworder" data-act="neworder">${S.draft&&!order(S.draft.id)?'Continue your order':'Add an order'}</button>
+ ${S.orders.length?`<p class="mute">Tick an order when it arrives and it moves to My gear.</p>`:'<p>Log what you buy online, with the price, receipt number and refund date. Tick it when it arrives and it moves to My gear.</p>'}
+ ${part('On the way',way)}${part('Arrived, in My gear',by('here'))}${part('Returned',by('returned'))}
+ <p class="mute">Orders and receipts are kept on this phone only. Keep the shop’s emails too, because removing the app deletes them.</p></div>`}
+const thumbs=id=>rcpts(id).map((p,i)=>`<button data-receipt="${p.id}" aria-label="Open receipt ${i+1}"><img src="${Photos.url(p)}" alt="Receipt ${i+1}"></button>`).join('');
+function orderShell(o){const L=o.type==='lens'&&!lensOf(o);
+ return `<div class="pad"><button class="link" data-act="orderup">All orders</button><h2 style="font-size:28px;margin:0">${esc(o.name)}</h2><p>${when(o)}</p>
+ ${o.status==='returned'?'':`<label class="tog"><input type="checkbox" data-arrive="${o.id}" id="ar-${o.id}"${o.status==='here'?' checked':''}>It has arrived</label>`}
+ ${L?'<p class="warn"><b>Add the lens details</b>The meter needs its length in mm and widest f-number. Tap Edit to add them.</p>':''}
+ <div class="rec"><h3>Purchase details</h3>${ORDER.filter(([k])=>o[k]).map(([k,n])=>`<div><span>${n}</span><b>${k==='track'&&/^https:\/\/\S+$/i.test(o[k])?`<a href="${esc(o[k])}" target="_top" rel="noopener">Open tracking</a>`:esc(shown(o,k))}</b></div>`).join('')||'<p style="padding-bottom:8px">Nothing added yet. Tap Edit to add the price, receipt number and more.</p>'}</div>
+ ${rcpts(o.id).length?`<div class="gal rc">${thumbs(o.id)}</div>`:''}
+ <div class="two"><button class="ghost" id="editorder" data-act="editorder">Edit</button><button class="ghost" id="copyorder" data-act="copyorder">Copy details</button></div>
+ ${o.status==='here'?'<button class="ghost" id="returned" data-act="returned">I returned this</button>':o.status==='returned'?'<button class="ghost" id="unreturn" data-act="unreturn">I still have this</button>':''}
+ <button class="link bad" id="delorder" data-act="delorder">Delete this order</button></div>`}
+function orderForm(){const d=S.draft,old=order(d.id),v=k=>esc(d[k]??''),num=(k,n,p)=>`<label>${n}<input type="text" inputmode="decimal" id="o-${k}" value="${v(k)}" placeholder="${p}"></label>`;
+ return `<div class="pad"><h2 style="font-size:30px;margin:0">${old?'Edit order':'Add an order'}</h2>
+ <div class="seg">${[['lens','Lens'],['other','Other gear']].map(([k,n])=>`<button id="ot-${k}" data-otype="${k}" aria-pressed="${d.type===k}">${n}</button>`).join('')}</div>
+ <label>What did you buy?<input type="text" id="o-name" value="${v('name')}" placeholder="${d.type==='lens'?'Canon EF 50mm f/1.8 STM':'Tripod, filter, camera bag'}" autocomplete="off"></label>
+ ${d.type==='lens'?`<div class="two">${num('f1','Shortest, mm','50')}${num('f2','Longest, mm','Zooms only')}</div><div class="two">${num('n1','Widest f-number','1.8')}${num('n2','At longest zoom','If different')}</div><label class="tog"><input type="checkbox" id="o-is"${d.is?' checked':''}>Has image stabilisation</label>`:''}
+ ${ORDER.map(([k,n,t,p])=>`<label>${n}${t==='area'?`<textarea id="o-${k}" rows="3" placeholder="${p}">${v(k)}</textarea>`:`<input type="${t}" id="o-${k}" value="${v(k)}" placeholder="${p}"${k==='price'?' inputmode="decimal"':''} autocomplete="off">`}</label>`).join('')}
+ <div><p class="fld">Photos of the receipt</p><div class="gal rc" data-part="rcpt"></div><div class="two" style="margin-top:8px"><button class="ghost" id="rc-cam" data-rcpt="cam">Take photo</button><button class="ghost" id="rc-lib" data-rcpt="lib">Choose</button></div></div>
+ <button class="big red" id="saveorder" data-act="saveorder">Save order</button><button class="ghost" id="cancelorder" data-act="cancelorder">Cancel</button></div>`}
+const gearPage=()=>S.page==='form'&&S.draft?orderForm():S.page==='list'?ordersShell():order(S.page)?orderShell(order(S.page)):null;
+const goGear=(p,top=true)=>{S.page=p;open('gear',top)};
+const arrive=(id,on)=>{const o=order(id);o.status=on?'here':'way';o.arrived=on?today():'';o.gone=false;syncGear(o);goGear(S.page,false);
+ toast(!on?'Moved back to On the way.':o.type==='lens'&&!lensOf(o)?'Moved to My gear. Add its length and f-number so the meter can use it.':o.type==='lens'?'Moved to My gear. You can now choose it on the Meter screen.':'Moved to My gear.')};
+function viewReceipt(id){const p=Photos.receipts.find(p=>p.id===id);if(!p)return;viewing=id;sheetLabel('Receipt');
+ $('sheet').innerHTML=`<h2 style="font-size:26px;margin-bottom:12px">Receipt</h2><img src="${Photos.url(p)}" alt="Receipt" style="width:100%;border-radius:10px;display:block"><button class="big" id="close" data-act="close">Close</button><button class="ghost" data-act="delreceipt">Delete photo</button>`;
+ $('sheet').hidden=false;$('main').inert=true;$('sheet').scrollTop=0;$('close').focus({preventScroll:true})}
+async function addReceipts(files,id){let ok=0;for(const f of files)try{await Photos.add(f,{order:id});ok++}catch{}
+ paint();toast(!ok?'That photo couldn’t be opened.':Photos.temp?'Added, but storage is blocked, so it will be lost when you close the app.':ok>1?`${ok} photos added.`:'Photo added.')}
+const orderText=o=>[o.name,...ORDER.filter(([k])=>o[k]).map(([k,n])=>`${n}: ${shown(o,k)}`)].join('\n');
+let sureDel=null;
+const orderActs={
+ orders(){goGear('list')},orderup(){goGear(S.page==='list'?null:'list')},
+ neworder(){if(!S.draft||order(S.draft.id))S.draft={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:'lens',status:'way',ordered:today()};goGear('form')},
+ editorder(){S.draft={...order(S.page)};goGear('form')},
+ async cancelorder(){const d=S.draft,old=order(d.id);S.draft=null;goGear(old?d.id:'list');if(!old)for(const p of rcpts(d.id))await Photos.remove(p.id)},
+ saveorder(){const d=S.draft;d.name=(d.name||'').trim();if(!d.name){$('o-name').focus();return toast('Enter what you bought.')}
+  if(d.type==='lens'&&['f1','f2','n1','n2'].some(k=>d[k])&&!lensOf(d)){$('o-f1').focus();return toast('Check the lens length and widest f-number, such as 50 and 1.8.')}
+  const i=S.orders.findIndex(o=>o.id===d.id);if(i<0)S.orders.unshift(d);else S.orders[i]=d;syncGear(d);S.draft=null;goGear(i<0?'list':d.id);toast('Order saved.')},
+ returned(){const o=order(S.page);o.status='returned';syncGear(o);goGear(o.id);toast('Marked as returned and removed from My gear.')},
+ unreturn(){arrive(S.page,true)},
+ async delorder(){const id=S.page;if(sureDel!==id){sureDel=id;$('delorder').textContent='Tap again to delete the order and its receipts';return}
+  sureDel=null;const o=order(id),i=S.lenses.findIndex(l=>l.order===id);if(i>=0)delete S.lenses[i].order;S.orders=S.orders.filter(x=>x!==o);goGear('list');for(const p of rcpts(id))await Photos.remove(p.id);toast(i>=0?'Order deleted. The lens stays in My gear.':'Order deleted.')},
+ async copyorder(){const t=orderText(order(S.page));let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;$('main').append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}toast(ok?'Copied. Paste it into an email to the shop.':'This phone didn’t allow copying.')},
+ async delreceipt(){await Photos.remove(viewing);shut();if(S.page==='form')paint();else goGear(S.page,false);toast('Photo deleted.')}
 };
 function lessonShell(l){return `<div class="pad"><button class="link" data-act="lessons">All lessons</button><h2 style="font-size:32px;margin:0">${l.title}</h2>${l.body.slice(0,2).map(p=>`<p>${p}</p>`).join('')}
  ${l.demo?`<div class="demo"><div class="img" data-part="demo"></div><div class="in"><label for="demo">${l.demo.cap}</label>${l.demo.ball?`<input type="range" id="demo" min="0" max="180" value="${S.demo.v??40}">`:l.demo.vary?`<input type="range" id="demo" min="${l.demo.from}" max="${l.demo.to}" value="${S.demo.v??l.demo.start}">`:''}<p class="row num" style="font-size:19px" data-part="demov"></p></div></div>`:''}
@@ -292,6 +367,7 @@ Native.handlers.camerror=m=>{cam.error=m.reason;tick(true)};
 Native.handlers.toast=m=>toast(m.text);
 Native.handlers.back=()=>{if(!$('sheet').hidden){shut();return true}
  if(S.tab==='learn'&&S.lesson){acts.lessons();return true}if(S.tab==='practice'&&S.task){acts.tasks();return true}
+ if(S.tab==='gear'&&gearPage()){goGear(S.page==='form'?(order(S.draft.id)?S.draft.id:'list'):S.page==='list'?null:'list');return true}
  if(S.tab!=='meter'){open('meter');return true}return false};
 // numbers change at most four times a second, and only when the light really changed
 let shownEV=null;
@@ -299,7 +375,7 @@ function tick(force){const now=performance.now(),e=camEV();
  if(S.tab!=='meter'||!cam.on)return;
  if(!force&&shownEV!=null&&(now-cam.at<250||(e!=null&&Math.abs(e-shownEV)<.08)))return;
  cam.at=now;shownEV=e;paint()}
-const acts={
+const acts={...orderActs,
  camera(){useCamera()},about(){$('main').scrollTop=$('shot').offsetTop-$('main').querySelector('.mini').offsetHeight},
  camretry(){cam.error=null;paint();Native.post('meter',{on:true,ask:true})},
  sharecard(){sendCard('share')},
@@ -331,7 +407,7 @@ document.addEventListener('click',e=>{
    const m=$('vf').querySelector('svg').getScreenCTM(),v=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());S.spot={d:+z.dataset.ev,x:v.x,y:v.y};S.hold=S.manual=null;paint()}
   return}
  const d=b.dataset;
- if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;S.task=d.tab==='practice'?null:S.task}open(d.tab)}
+ if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;S.task=d.tab==='practice'?null:S.task;if(d.tab==='gear')S.page=null}open(d.tab)}
  else if(d.go){if(!$('sheet').hidden)shut();go[d.go]()}
  else if(d.act)acts[d.act]();
  else if(d.cammode)useCamera(d.cammode)
@@ -349,12 +425,19 @@ document.addEventListener('click',e=>{
  else if(d.lesson){setLesson(d.lesson);open('learn')}
  else if(d.ans){S.answer=+d.ans;if(S.answer===LESSONS.find(l=>l.id===S.lesson).r)S.done[S.lesson]=true;paint()}
  else if(d.task){setTask(d.task);open('practice')}
- else if(d.rm){const i=+d.rm;S.lenses.splice(i,1);setLens(i<S.lens?S.lens-1:Math.min(S.lens,S.lenses.length-1));open('gear',false)}
+ else if(d.rm){const i=+d.rm,o=order(S.lenses[i].order);if(o)o.gone=true;dropLens(i);open('gear',false)}
+ else if(d.order){sureDel=null;goGear(d.order)}
+ else if(d.otype){S.draft.type=d.otype;open('gear',false);$('ot-'+d.otype).focus({preventScroll:true})}
+ else if(d.rcpt){target={order:S.draft.id};$(d.rcpt).click()}
+ else if(d.receipt)viewReceipt(d.receipt)
  else if(d.ds){S.saved.splice(+d.ds,1);paint()}
 });
 document.addEventListener('input',e=>{
  const t=e.target,v=+t.value;
  if(t.id==='wipe'){cmp.w=v;t.parentNode.style.setProperty('--w',v+'%');return}
+ if(t.id.startsWith('o-')){const k=t.id.slice(2),d=S.draft;d[k]=t.type==='checkbox'?t.checked:t.value;if(/^(f1|f2|n1|n2|is)$/.test(k))d.typed=true;
+  if(k==='name'&&d.type==='lens'&&!d.typed){const r=readLens(t.value);Object.assign(d,r);for(const x in r)if(x==='is')$('o-is').checked=r.is;else $('o-'+x).value=r[x]}
+  keep();return}
  if(t.id==='dist')S.dist=2**(v/3);else if(t.id==='comp')S.comp=v,S.manual=null;else if(t.id==='light')S.light=v/3;
  else if(t.id==='focal'){S.focal=v;S.manual=null;$('focalv').textContent=v+' mm';const p=views.meter.parts();const el=t.closest('[data-part=zoom]');el._h=p.zoom}
  else if(t.id==='demo')S.demo.v=v;else if(t.id.startsWith('try-')){S.try[t.id[4]]=v;S.checked=false}else return;
@@ -364,7 +447,8 @@ document.addEventListener('change',e=>{
  if(t.dataset.set){const k=t.dataset.set;if(k==='lens')setLens(+t.value);else{S[k]=['body','move'].includes(k)?t.value:+t.value;S.manual=null}paint()}
  else if(t.id==='cardlabels'){card.labels=t.checked;drawCard()}
  else if(t.id==='cmpa'||t.id==='cmpb'){cmp[t.id[3]]=t.value;paint()}
- else if((t.id==='cam'||t.id==='lib')&&t.files.length){const fs=[...t.files],to=target;t.value='';if(to)addPhotos(fs,to)}
+ else if((t.id==='cam'||t.id==='lib')&&t.files.length){const fs=[...t.files],to=target;t.value='';if(to?.order)addReceipts(fs,to.order);else if(to)addPhotos(fs,to)}
+ else if(t.dataset.arrive)arrive(t.dataset.arrive,t.checked)
  else if(t.id==='tripod'){S.tripod=t.checked;S.manual=null;paint()}
  else if(/^cal-/.test(t.id)){S.calIn[t.id[4]]=+t.value;paint()}
  else if(t.id==='photo'&&t.files[0]){const f=t.files[0];t.value='';f.arrayBuffer().then(b=>{let x=null;try{x=readExif(b)}catch{}
@@ -375,5 +459,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(views[h]&&h!==S.tab)open(h)});
 const h=location.hash.slice(1);open(Native.on?'meter':views[h]?h:S.tab);
 if(Native.on)navigator.storage?.persist?.().catch(()=>{});
-Photos.load().then(()=>{if(Photos.list.length&&S.tab==='learn')paint()});
+Photos.load().then(()=>{if(Photos.list.length&&S.tab==='learn')paint();if(Photos.receipts.length&&S.tab==='gear'&&S.page)open('gear',false)});
 }
