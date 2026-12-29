@@ -107,16 +107,16 @@ learn:{
 practice:{
  shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad"><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan,focal:t.start.f})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}</small></span></button></li>`).join('')}</ul></div>`;
   const t=TASKS.find(t=>t.id===S.task),x=S.try;
-  return `<div class="fit prac${x.l||x.k?' lensed':''}${x.k&&S.checked?' tight':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">All shots</button></div><p class="brief">${t.brief}</p></div>
+  return `<div class="fit prac${x.l||x.k?' lensed':''}${x.k?' lamps':''}${x.k&&S.checked?' tight':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">All shots</button></div><p class="brief">${t.brief}</p></div>
   <div class="scale" data-part="scale" role="img" aria-label="${x.k?'Flash meter':'Your camera’s meter'}"></div>
   ${x.l?`<div class="kit" role="group" aria-label="Lens">${Object.entries(KIT).map(([k,l])=>`<button id="kit-${k}" data-kit="${k}" aria-pressed="${x.l===k}"><b>${l.name}</b><small>${l.f1===l.f2?l.f1:l.f1+'–'+l.f2} mm</small></button>`).join('')}</div>
   <div class="slide"${KIT[x.l].f1===KIT[x.l].f2?' style="visibility:hidden"':''}><label for="try-f">Zoom</label><input type="range" id="try-f" min="70" max="300" step="5" value="${x.f}"><b class="num" data-part="vmm"></b></div>`:''}
-  ${x.k?`<div class="kit" role="group" aria-label="Light">${t.lights.map(k=>`<button id="light-${k}" data-light="${k}" aria-pressed="${x.k===k}"><b>${LIGHTS[k][0]}</b><small>${LIGHTS[k][1]}</small></button>`).join('')}</div>
+  ${x.k?`<p class="say" data-part="say" aria-live="polite"></p><div class="kit" role="group" aria-label="Light">${t.lights.map(k=>`<button id="light-${k}" data-light="${k}" aria-pressed="${x.k===k}"><b>${LIGHTS[k][0]}</b><small>${LIGHTS[k][1]}</small></button>`).join('')}</div>
   <div class="slide"><label for="try-p">Power</label><input type="range" id="try-p" min="-21" max="0" step="3" value="${x.p}"><b class="num" data-part="vp"></b></div>`:''}
   ${[['a','Aperture',x.l?kitMin(x):t.a0??9,27],['t','Shutter',T0,39],['s','ISO',0,24]].map(([k,n,lo,hi])=>`<div class="slide"><label for="try-${k}">${n}</label><input type="range" id="try-${k}" min="${lo}" max="${hi}" value="${x[k]}"><b class="num" data-part="v${k}"></b></div>`).join('')}
   <button class="big red" id="shoot" data-act="shoot">Take the photo</button></div>`}</div>`},
  parts(){if(!S.task)return{};const t=TASKS.find(t=>t.id===S.task),s=taskScene(t),x=S.try,m=clamp(s.studio?-offBy(s,x):setEV(x)-s.ev,-3.4,3.4);
-  return{vf:pic(s,x,{tripod:t.tripod||t.pan,pan:t.pan,focal:x.f}),vmm:x.f+' mm',vp:fP(x.p),va:fA(x.a),vt:fT(x.t),vs:fS(x.s).slice(4),
+  return{vf:pic(s,x,{tripod:t.tripod||t.pan,pan:t.pan,focal:x.f}),vmm:x.f+' mm',vp:fP(x.p),say:s.studio?studioNote(s,x):'',va:fA(x.a),vt:s.studio&&x.t>SYNC?`<span class="bad">${fT(x.t)}</span>`:fT(x.t),vs:fS(x.s).slice(4),
   scale:Array.from({length:19},(_,i)=>`<i class="${i%3?'s':''}" style="left:${i/18*100}%"></i>`).join('')+[-3,-2,-1,0,1,2,3].map(n=>`<span style="left:${(n+3)/6*100}%">${n>0?'+'+n:String(n).replace('-','−')}</span>`).join('')+`<u style="left:${clamp((-m+3)/6*100,-2,102)}%"></u>`,
   res:S.checked?judge(t,s,x):''}}},
 
@@ -231,7 +231,7 @@ function shootParts(l){
  task:by==='phone'?t.p:l.shoot+' Then copy the photos to this device and add them here.',
  slots:slots.map((n,i)=>{const all=ph.filter(p=>p.slot===i),p=all.at(-1);
   return `<div class="slot">${p?`<button class="th" id="vw${i}" data-view="${p.id}" aria-label="Open ${n}">${img(p,n)}</button>`:'<span class="th none"></span>'}<div><b>${n}</b><small>${p?(p.ex?expo(p.ex):'Added '+day(p))+(all.length>1?`, try ${all.length}`:''):'No photo yet'}</small></div><div class="btns">${pickers(i)}</div></div>`}).join('')+(Photos.temp?'<p class="mute">This browser is blocking storage, so photos last only until you close the page.</p>':''),
- meterlink:by==='dslr'?'<button class="ghost" id="tryfx" data-act="tryfx">Open the meter for this</button>':'',
+ meterlink:l.try?`<button class="ghost" id="tryit" data-task="${l.try}">Practise: ${TASKS.find(t=>t.id===l.try).title}</button>`:by==='dslr'?'<button class="ghost" id="tryfx" data-act="tryfx">Open the meter for this</button>':'',
  cmp:compareBox(ph,l)}}
 function compareBox(ph,l){
  if(ph.length<2){
@@ -317,7 +317,7 @@ function ball(v){const r=v*Math.PI/180,x=200+Math.sin(r)*62,front=Math.cos(r),li
  return `<svg viewBox="0 0 400 300" role="img" aria-label="${name}"><defs><radialGradient id="bl" gradientUnits="userSpaceOnUse" cx="${200+Math.sin(r)*70}" cy="${125}" r="${60+lit*85}"><stop stop-color="#fff" stop-opacity="${v>150?0:1}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="400" height="300" fill="#6d6d6a"/>${v>90?`<circle cx="200" cy="140" r="${78+(v-90)/18}" fill="#fff" opacity="${(v-90)/100}"/>`:''}<circle cx="200" cy="140" r="76" fill="#33312f"/><circle cx="200" cy="140" r="76" fill="url(#bl)"/>
  <g transform="translate(330 60)"><circle r="44" fill="#1d1d1c"/><circle r="10" fill="#8f8f8b"/><circle cx="${Math.sin(r)*33}" cy="${front*33}" r="7" fill="#fff"/><path d="M-6 38h12l-3-6h-6z" fill="#e0382c"/></g><text x="200" y="272" text-anchor="middle" fill="#fff" font-size="19" font-weight="600">${name}</text><text x="330" y="122" text-anchor="middle" fill="#fff" font-size="13">From above</text></svg>`}
 const THUMBS={modes:['street',{a:15,t:30,s:0}],spot:['cafe',{a:5,t:18,s:5}],golden:['park',{a:21,t:23,s:0}],flash:['cafe',{a:5,t:15,s:5}],closeup:['cafe',{a:5,t:18,s:5}],pets:['snow',{a:12,t:28,s:0}],food:['cafe',{a:9,t:14,s:5}],street:['street',{a:18,t:27,s:0}],stars:['cafe',{a:5,t:24,s:5}],colour:['snow',{a:15,t:25,s:0}],choose:['park',{a:15,t:21,s:0}],focus:['cafe',{a:5,t:18,s:5}],background:['street',{a:15,t:30,s:0}],portraits:['park',{a:6,t:30,s:0}],landscapes:['fall',{a:21,t:9,s:0}],night:['cafe',{a:5,t:21,s:8}],raw:['snow',{a:18,t:23,s:0}],manual:['fall',{a:18,t:12,s:0}]};
-const PEEK={crop:1,fireworks:6,milkyway:20,unsharp:3,contrast:-4,panning:15,bw:100,aperture:5,shutter:18,iso:18,comp:5,histogram:6,wb:62,depth:2,lenses:100,nd:6,action:30};
+const PEEK={fillflash:3,balance:-6,sync:25,power:2,freezeflash:3,softlight:0,position:2,threelights:2,backdrop:2,shiny:3,headshot:4,crop:1,fireworks:6,milkyway:20,unsharp:3,contrast:-4,panning:15,bw:100,aperture:5,shutter:18,iso:18,comp:5,histogram:6,wb:62,depth:2,lenses:100,nd:6,action:30};
 function thumb(l){const t=THUMBS[l.id];return l.demo?.ball?ball(65):t?pic(SCENES[t[0]],t[1],{tripod:true}):demoPic(l,PEEK[l.id])}
 function judge(t,s,x){
  const err=offBy(s,x),okE=Math.abs(err)<=.5;

@@ -49,11 +49,18 @@ class MeterTest {
         // the tab bar is in the page before the scripts run, so wait for a screen they have drawn
         waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
         js("document.querySelector('[data-tab=learn]').click()")
-        assertEquals("39", js("document.querySelectorAll('[data-lesson]').length"))
+        assertEquals("50", js("document.querySelectorAll('[data-lesson]').length"))
         js("document.querySelector('[data-lesson=fireworks]').click()")
         waitFor("document.querySelector('.demo svg')")
         assertEquals("true", js("EquinoxNative.back()"))
-        waitFor("document.querySelectorAll('[data-lesson]').length===39")
+        // a studio lesson leads to its practice shot
+        js("document.querySelector('[data-lesson=position]').click()")
+        waitFor("document.querySelector('.demo svg')")
+        js("document.getElementById('tryit').click()"); js("document.getElementById('light-side').click()")
+        waitFor("document.getElementById('light-side').getAttribute('aria-pressed')==='true'&&document.querySelector('.vf svg')")
+        js("document.querySelector('[data-tab=learn]').click()")
+        if (js("document.querySelectorAll('[data-lesson]').length") != "50") js("EquinoxNative.back()")
+        waitFor("document.querySelectorAll('[data-lesson]').length===50")
     }
 
     /** An order ticked as arrived must join the lens list. */

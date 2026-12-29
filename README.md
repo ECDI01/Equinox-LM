@@ -1,6 +1,6 @@
 # Equinox LM
 
-A phone light meter that suggests aperture, shutter speed and ISO for a DSLR, with 39 photography lessons.
+A phone light meter that suggests aperture, shutter speed and ISO for a DSLR, with 50 photography lessons.
 
 ## Download
 
