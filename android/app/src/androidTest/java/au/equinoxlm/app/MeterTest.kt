@@ -82,6 +82,8 @@ class MeterTest {
     @Test fun timedTestRunsAndEnds() {
         waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
         js("document.querySelector('[data-tab=practice]').click()")
+        // the lessons test may have left a practice shot open, and the app returns to it
+        if (js("!!document.getElementById('starttest')") != "true") js("EquinoxNative.back()")
         js("document.getElementById('starttest').click()")
         waitFor("parseFloat(document.querySelector('#shoot .clock').textContent)>0.5")
         assertEquals("true", js("EquinoxNative.back()"))
