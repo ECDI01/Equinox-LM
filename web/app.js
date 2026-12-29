@@ -5,7 +5,7 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(S.draft&&!S.draft.status)S.draft.status='new';
 if(!SCENES[S.scene]){S.scene='park'}
@@ -128,6 +128,7 @@ practice:{
 
 gear:{
  shell:()=>gearPage()??head('My gear','The app only suggests settings your camera and lenses can use.')+`<div class="pad"><button class="ghost next" id="orders" data-act="orders"><span>Orders and deliveries<small>${((n,w)=>[n&&n+' not shipped',w&&w+' on the way'].filter(Boolean).join(', ')||(S.orders.length?'Nothing on the way':'Log a purchase and tick it when it arrives'))(...['new','way'].map(k=>S.orders.filter(o=>o.status===k).length))}</small></span></button>
+ <button class="ghost next" id="calc" data-act="calc"><span>Crop sensor calculator<small>See what a lens looks like on your camera</small></span></button>
  <p class="fld">Theme</p><div class="seg" role="group" aria-label="Theme">${[['light','Light'],['dark','Dark']].map(([k,n])=>`<button id="th-${k}" data-theme-to="${k}" aria-pressed="${isDark()===(k==='dark')}">${n}</button>`).join('')}</div>
  <label>Camera<select id="body" data-set="body">${opts(Object.entries(BODIES).map(([k,b])=>[k,b.name]),S.body)}</select></label>
  <div class="two"><label>Lowest ISO<select id="sMin" data-set="sMin">${opts([-3,0,3].map(s=>[s,fS(s).slice(4)]),S.sMin)}</select></label><label>Highest ISO you accept<select id="sMax" data-set="sMax">${opts([12,15,18,21,24,27].map(s=>[s,fS(s).slice(4)]),S.sMax)}</select></label></div>
@@ -140,11 +141,46 @@ gear:{
  <div class="three"><label>Aperture<select id="cal-a">${opts(AP.slice(0,28).map((_,i)=>[i,fA(i)]),S.calIn.a)}</select></label><label>Shutter<select id="cal-t">${opts(SH.map((n,i)=>[i+T0,n]),S.calIn.t)}</select></label><label>ISO<select id="cal-s">${opts(IS.map((n,i)=>[i+S0,n.toLocaleString('en-US')]),S.calIn.s)}</select></label></div>
  <div data-part="cal"></div>
  <div class="sec"><h3>Saved settings</h3></div><div data-part="saved"></div></div>`,
- parts(){if(S.page==='form'&&S.draft)return{rcpt:thumbs(S.draft.id)||'<p class="mute" style="grid-column:1/-1">None yet. A photo or a screenshot of the email works.</p>'};if(gearPage())return{};const raw=rawEV(),off=Math.round((setEV(S.calIn)-raw)*3),big=Math.abs(off)>9;
+ parts(){if(S.page==='form'&&S.draft)return{rcpt:thumbs(S.draft.id)||'<p class="mute" style="grid-column:1/-1">None yet. A photo or a screenshot of the email works.</p>'};if(S.page==='crop')return calcParts();if(gearPage())return{};const raw=rawEV(),off=Math.round((setEV(S.calIn)-raw)*3),big=Math.abs(off)>9;
   return{lenses:S.lenses.map((l,i)=>`<div class="saved"><span>${esc(l.name)}</span>${order(l.order)?`<button class="link" data-order="${l.order}" aria-label="Purchase details for ${esc(l.name)}">Details</button>`:''}${S.lenses.length>1?`<button class="link" id="rm${i}" data-rm="${i}" aria-label="Remove ${esc(l.name)}">Remove</button>`:''}</div>`).join(''),
   cal:`<p>The phone reads EV ${raw.toFixed(1)} and your DSLR reads EV ${setEV(S.calIn).toFixed(1)}. ${big?'<span class="bad">That is more than 3 stops apart, so check that both point at the same thing.</span>':`The difference is <b>${signed(off)}</b>.`}</p><p class="mute">${S.cal?`Correction in use: ${signed(S.cal)}.`:'No correction in use.'}</p><button class="ghost" id="calon" data-act="calon"${big?' disabled':''}>Use this correction</button>${S.cal?'<button class="link" id="caloff" data-act="caloff">Remove correction</button>':''}`,
   saved:S.saved.length?S.saved.map((s,i)=>`<div class="saved"><span><b class="num">${esc(s.v)}</b><br><small class="mute">${esc(s.n)}</small></span><button class="link" id="ds${i}" data-ds="${i}">Delete</button></div>`).join(''):'<p class="mute">Settings you save from the Meter screen appear here.</p>'}}}
 };
+// ---- crop sensor calculator: what a lens looks like on another sensor size
+const SENSORS=[['1.5','APS-C: Nikon DX, Sony, Fujifilm, Pentax (1.5×)'],['1.6','APS-C: Canon (1.6×)'],['1.3','APS-H: older Canon 1D (1.3×)'],['2','Micro Four Thirds (2×)'],['2.7','1-inch sensor (2.7×)']];
+const COMMON=[8,10,12,14,16,18,20,24,28,35,40,50,60,85,100,135,200,300,400,500,600,800];
+const calc=()=>S.calc??={way:'have',k:S.body==='c'?'1.6':'1.5',f1:'50',f2:'',n:''};
+const num=s=>parseFloat(String(s).replace(',','.')),mmR=v=>v<10?+v.toFixed(1):Math.round(v);
+function calcOut(){const c=calc(),k=+c.k,f1=num(c.f1),f2=c.f2===''?f1:num(c.f2),n=num(c.n);
+ if(!(f1>=1&&f1<=2000))return{bad:'Enter a lens length from 1 to 2000 mm.'};
+ if(!(f2>=f1&&f2<=2000))return{bad:'The longest length must be the bigger number.'};
+ if(c.n!==''&&!(n>=.7&&n<=64))return{bad:'Enter an f-number from 0.7 to 64.'};
+ return{k,f1,f2,n:c.n===''?null:n,zoom:f2>f1}}
+const span=(a,b)=>mmR(a)===mmR(b)?`${mmR(a)} mm`:`${mmR(a)}–${mmR(b)} mm`;
+const kindOf=f=>f<24?'Very wide':f<35?'Wide':f<=60?'Standard, close to how we see':f<=135?'Portrait length':f<=300?'Telephoto':'Long telephoto';
+const angle=f=>Math.round(2*Math.atan(18/f)*180/Math.PI)+'°';
+const cropPic=k=>{const w=400/k,h=300/k,x=200-w/2,y=150-h/2,s=SCENES.street;return `<svg viewBox="0 0 400 300" role="img" aria-label="The bright frame is the part of the picture a ${k}× sensor records">${s.bg}${s.sub}<path fill-rule="evenodd" d="M0 0h400v300H0zM${x} ${y}v${h}h${w}v${-h}z" fill="#000" opacity=".68"/><rect x="${x+1.5}" y="${y+1.5}" width="${w-3}" height="${h-3}" fill="none" stroke="#fff" stroke-width="3"/></svg>`};
+function calcShell(){const c=calc(),have=c.way==='have';
+ return `<div class="pad calc"><button class="link" data-act="orderup">My gear</button><h2 style="font-size:32px;margin:0">Crop sensor calculator</h2>
+ <div class="seg" role="group" aria-label="What to work out">${[['have','I have a lens'],['want','I want a view']].map(([k,n])=>`<button id="cw-${k}" data-calcway="${k}" aria-pressed="${c.way===k}">${n}</button>`).join('')}</div>
+ <label>Your camera’s sensor<select id="c-k">${opts(SENSORS,c.k)}</select></label>
+ <div class="${have?'three':'two'}"><label>${have?'Lens, mm':'Full-frame mm'}<input type="text" inputmode="decimal" id="c-f1" value="${esc(c.f1)}"></label><label>Zoom to<input type="text" inputmode="decimal" id="c-f2" value="${esc(c.f2)}" placeholder="None"></label>${have?`<label>f-number<input type="text" inputmode="decimal" id="c-n" value="${esc(c.n)}" placeholder="Any"></label>`:''}</div>
+ <div data-part="calc" aria-live="polite"></div>
+ <div class="demo"><div class="img" data-part="calcpic"></div><div class="in"><p class="mute">The full picture is what a full-frame camera sees. The bright frame is what your sensor records with the same lens.</p></div></div>
+ <div class="sec"><h3>My lenses on this sensor</h3></div><div data-part="calclens"></div>
+ <p class="mute">These use standard crop factors. Cameras differ slightly, so treat the results as close, not exact.</p></div>`}
+function calcParts(){const c=calc(),r=calcOut(),k=+c.k;let out;
+ if(r.bad)out=`<p class="bad">${r.bad}</p>`;
+ else if(c.way==='have'){const a=r.f1*k,b=r.f2*k;
+  out=`<div class="rec"><p>${span(r.f1,r.f2)} on your camera looks like</p><p class="time num">${span(a,b)}</p><p class="mute">on a full-frame camera</p>
+  <div><span>Kind of view</span><b>${kindOf(a)}${r.zoom&&kindOf(a)!==kindOf(b)?' to '+kindOf(b).toLowerCase():''}</b></div><div><span>Width of view</span><b>${angle(a)}${r.zoom?' to '+angle(b):''}</b></div>
+  <div><span>Slowest by hand</span><b>${fT(clamp(handT(r.f2,k),T0,39))}${r.zoom?' at '+mmR(r.f2)+' mm':''}</b></div>
+  ${r.n?`<div><span>Exposure</span><b>Still f/${r.n}</b></div><div><span>Background blur</span><b>Like f/${+(r.n*k).toFixed(1)}</b></div>`:''}</div>`}
+ else{const a=r.f1/k,b=r.f2/k,near=COMMON.reduce((p,v)=>Math.abs(Math.log(v/a))<Math.abs(Math.log(p/a))?v:p);
+  out=`<div class="rec"><p>For the view of ${span(r.f1,r.f2)} on full frame, use</p><p class="time num">${span(a,b)}</p><p class="mute">on your camera</p>
+  ${r.zoom?'':`<div><span>Closest common lens</span><b>${near} mm, looks like ${mmR(near*k)} mm</b></div>`}<div><span>Kind of view</span><b>${kindOf(r.f1)}${r.zoom&&kindOf(r.f1)!==kindOf(r.f2)?' to '+kindOf(r.f2).toLowerCase():''}</b></div></div>`}
+ return{calc:out,calcpic:cropPic(k),calclens:S.lenses.map((l,i)=>`<div class="saved"><span>${esc(l.name)}<br><small class="mute">Looks like ${span(l.f1*k,l.f2*k)}</small></span><button class="link" id="cl${i}" data-calclens="${i}" aria-label="Use ${esc(l.name)} in the calculator">Use</button></div>`).join('')}}
+
 // ---- orders and deliveries
 const ORDER=[['store','Shop','text','Shop name or website'],['price','Price paid','text','899.00'],['orderNo','Order number','text',''],['receiptNo','Receipt or invoice number','text',''],['ordered','Date ordered','date',''],['shipped','Date shipped','date',''],['due','Expected delivery','date',''],['track','Tracking number or link','text',''],['refundBy','Refund or return by','date',''],['warranty','Warranty until','date',''],['notes','Notes','area','Serial number, who you spoke to, return terms']];
 const order=id=>S.orders.find(o=>o.id===id),rcpts=id=>Photos.receipts.filter(p=>p.order===id);
@@ -194,7 +230,7 @@ function orderForm(){const d=S.draft,old=order(d.id),v=k=>esc(d[k]??''),num=(k,n
  ${ORDER.map(([k,n,t,p])=>`<label>${n}${t==='area'?`<textarea id="o-${k}" rows="3" placeholder="${p}">${v(k)}</textarea>`:`<input type="${t}" id="o-${k}" value="${v(k)}" placeholder="${p}"${k==='price'?' inputmode="decimal"':''} autocomplete="off">`}</label>`).join('')}
  <div><p class="fld">Photos of the receipt</p><div class="gal rc" data-part="rcpt"></div><div class="two" style="margin-top:8px"><button class="ghost" id="rc-cam" data-rcpt="cam">Take photo</button><button class="ghost" id="rc-lib" data-rcpt="lib">Choose</button></div></div>
  <button class="big red" id="saveorder" data-act="saveorder">Save order</button><button class="ghost" id="cancelorder" data-act="cancelorder">Cancel</button></div>`}
-const gearPage=()=>S.page==='form'&&S.draft?orderForm():S.page==='list'?ordersShell():order(S.page)?orderShell(order(S.page)):null;
+const gearPage=()=>S.page==='crop'?calcShell():S.page==='form'&&S.draft?orderForm():S.page==='list'?ordersShell():order(S.page)?orderShell(order(S.page)):null;
 const goGear=(p,top=true)=>{S.page=p;open('gear',top)};
 const ship=(id,on)=>{const o=order(id);o.status=on?'way':'new';if(on)o.shipped=o.shipped||today();else o.shipped='';o.arrived='';syncGear(o);goGear(S.page,false);
  toast(!on?'Moved back to Ordered.':o.track?'Marked as on the way.':'Marked as on the way. Tap the order, then Edit, to add a tracking number.')};
@@ -208,7 +244,7 @@ async function addReceipts(files,id){let ok=0;for(const f of files)try{await Pho
 const orderText=o=>[o.name,...ORDER.filter(([k])=>o[k]).map(([k,n])=>`${n}: ${shown(o,k)}`)].join('\n');
 let sureDel=null;
 const orderActs={
- orders(){goGear('list')},orderup(){goGear(S.page==='list'?null:'list')},
+ orders(){goGear('list')},orderup(){goGear(S.page==='list'||S.page==='crop'?null:'list')},calc(){goGear('crop')},
  neworder(){if(!S.draft||order(S.draft.id))S.draft={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:'lens',status:'new',ordered:today()};goGear('form')},
  editorder(){S.draft={...order(S.page)};goGear('form')},
  async cancelorder(){const d=S.draft,old=order(d.id);S.draft=null;goGear(old?d.id:'list');if(!old)for(const p of rcpts(d.id))await Photos.remove(p.id)},
@@ -238,7 +274,7 @@ function shootParts(l){
  task:by==='phone'?t.p:l.shoot+' Then copy the photos to this device and add them here.',
  slots:slots.map((n,i)=>{const all=ph.filter(p=>p.slot===i),p=all.at(-1);
   return `<div class="slot">${p?`<button class="th" id="vw${i}" data-view="${p.id}" aria-label="Open ${n}">${img(p,n)}</button>`:'<span class="th none"></span>'}<div><b>${n}</b><small>${p?(p.ex?expo(p.ex):'Added '+day(p))+(all.length>1?`, try ${all.length}`:''):'No photo yet'}</small></div><div class="btns">${pickers(i)}</div></div>`}).join('')+(Photos.temp?'<p class="mute">This browser is blocking storage, so photos last only until you close the page.</p>':''),
- meterlink:l.try?`<button class="ghost" id="tryit" data-task="${l.try}">Practise: ${TASKS.find(t=>t.id===l.try).title}</button>`:by==='dslr'?'<button class="ghost" id="tryfx" data-act="tryfx">Open the meter for this</button>':'',
+ meterlink:l.id==='crop'?'<button class="ghost" id="opencalc" data-act="calc">Open the crop sensor calculator</button>':l.try?`<button class="ghost" id="tryit" data-task="${l.try}">Practise: ${TASKS.find(t=>t.id===l.try).title}</button>`:by==='dslr'?'<button class="ghost" id="tryfx" data-act="tryfx">Open the meter for this</button>':'',
  cmp:compareBox(ph,l)}}
 function compareBox(ph,l){
  if(ph.length<2){
@@ -394,7 +430,7 @@ Native.handlers.camerror=m=>{cam.error=m.reason;tick(true)};
 Native.handlers.toast=m=>toast(m.text);
 Native.handlers.back=()=>{if(!$('sheet').hidden){shut();return true}
  if(S.tab==='learn'&&S.lesson){acts.lessons();return true}if(S.tab==='practice'&&S.task){acts.tasks();return true}
- if(S.tab==='gear'&&gearPage()){goGear(S.page==='form'?(order(S.draft.id)?S.draft.id:'list'):S.page==='list'?null:'list');return true}
+ if(S.tab==='gear'&&gearPage()){goGear(S.page==='form'?(order(S.draft.id)?S.draft.id:'list'):S.page==='list'||S.page==='crop'?null:'list');return true}
  if(S.tab!=='meter'){open('meter');return true}return false};
 // numbers change at most four times a second, and only when the light really changed
 let shownEV=null;
@@ -453,6 +489,8 @@ document.addEventListener('click',e=>{
  else if(d.ans){S.answer=+d.ans;if(S.answer===LESSONS.find(l=>l.id===S.lesson).r)S.done[S.lesson]=true;paint()}
  else if(d.light){S.try.k=d.light;S.checked=false;open('practice');$('light-'+d.light).focus({preventScroll:true})}
  else if(d.kit){const x=S.try,l=KIT[d.kit];x.l=d.kit;x.f=l.f1;x.a=Math.max(x.a,kitMin(x));S.checked=false;open('practice');$('kit-'+d.kit).focus({preventScroll:true})}
+ else if(d.calcway){const r=calcOut(),c=calc();if(c.way!==d.calcway){c.way=d.calcway;if(!r.bad){const m=v=>String(mmR(d.calcway==='want'?v*r.k:v/r.k));c.f1=m(r.f1);c.f2=r.zoom?m(r.f2):''}}goGear('crop',false);$('cw-'+d.calcway).focus({preventScroll:true})}
+ else if(d.calclens){const l=S.lenses[d.calclens],c=calc();c.way='have';c.f1=String(l.f1);c.f2=l.f2>l.f1?String(l.f2):'';c.n=l.n1===l.n2?String(l.n1):'';goGear('crop')}
  else if(d.themeTo){setTheme(d.themeTo);const id=e.target.closest('button').id;open(S.tab,false);$(id)?.focus({preventScroll:true})}
  else if(d.race)startTest(d.race)
  else if(d.task){setTask(d.task);open('practice')}
@@ -468,6 +506,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
  const t=e.target,v=+t.value;
  if(t.id==='wipe'){cmp.w=v;t.parentNode.style.setProperty('--w',v+'%');return}
+ if(/^c-(f1|f2|n)$/.test(t.id)){calc()[t.id.slice(2)]=t.value.trim();paint();return}
  if(t.id.startsWith('o-')){const k=t.id.slice(2),d=S.draft;d[k]=t.type==='checkbox'?t.checked:t.value;if(/^(f1|f2|n1|n2|is)$/.test(k))d.typed=true;
   if(k==='name'&&d.type==='lens'&&!d.typed){const r=readLens(t.value);Object.assign(d,r);for(const x in r)if(x==='is')$('o-is').checked=r.is;else $('o-'+x).value=r[x]}
   keep();return}
@@ -477,6 +516,7 @@ document.addEventListener('input',e=>{
  paint()});
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.id==='c-k'){calc().k=t.value;paint();return}
  if(t.dataset.set){const k=t.dataset.set;if(k==='lens')setLens(+t.value);else{S[k]=['body','move'].includes(k)?t.value:+t.value;S.manual=null}paint()}
  else if(t.id==='cardlabels'){card.labels=t.checked;drawCard()}
  else if(t.id==='cmpa'||t.id==='cmpb'){cmp[t.id[3]]=t.value;paint()}
