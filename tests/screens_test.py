@@ -14,9 +14,9 @@ with sync_playwright() as p:
     q.set_input_files('#photo','/tmp/real.jpg');q.wait_for_timeout(300);print('photo',T('.ev'),T('[data-part=hint]'),trio());q.screenshot(path='/tmp/d1.png')
     q.set_input_files('#photo','/tmp/none.jpg');q.wait_for_timeout(300);print(T('#toast'))
     for s in ['park','street','fall','cafe','snow']:
-        q.click('#sc-'+s)
+        q.click('#source');q.click('#sc-'+s)
         for f in ['blur','sharp','freeze','motion','clean','low']:q.click('#fx-'+f)
-    q.click('#sc-fall');q.click('#fx-motion');q.screenshot(path='/tmp/d2.png')
+    q.click('#source');q.click('#sc-fall');q.click('#fx-motion');q.screenshot(path='/tmp/d2.png')
     q.select_option('#lens','4');print('zoom',trio(),T('[data-part=dof]'));over('meter')
     q.click('#use');q.click('#save');q.click('[data-tab=gear]');over('gear');print(T('[data-part=saved]'),'|',T('[data-part=cal]'))
     q.fill('#l-f1','100');q.fill('#l-n1','2.8');q.click('#addlens');print(T('[data-part=lenses]').split('\n')[-3:]);
@@ -31,7 +31,7 @@ with sync_playwright() as p:
         r=q.evaluate(f"LESSONS.find(l=>l.id=='{x}').r");q.click(f'#o{r}');assert 'Correct' in T('[data-part=quiz]');q.click('[data-act=lessons]')
     print(T('[data-part=prog]'))
     q.click('[data-tab=practice]');over('practice')
-    for n in range(1,16):
+    for n in range(1,21):
         q.click(f'[data-task=t{n}]');q.click('#shoot');a=T('[data-part=res] h3');assert a=='Not there yet',n;msg=T('.checks');q.click('[data-act=answer]');q.click('#shoot');print(n,a,'->',T('[data-part=res] h3'));assert T('[data-part=res] h3')=='You got the shot',n;
         if n==5:print(msg)
         q.click('[data-act=tasks]')

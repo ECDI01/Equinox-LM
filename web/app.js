@@ -53,15 +53,19 @@ const trio=(r,lead,act)=>[['a','Aperture',fA(r.a)],['t','Shutter',fT(r.t)],['s',
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(n)}</option>`).join('');
 const head=(t,p)=>`<div class="head"><h2>${t}</h2><p>${p}</p></div>`;
 
+// Where the reading comes from: shown on its own page so nothing covers the picture
+function sourceSheet(){sheetLabel('Measure from');
+ $('sheet').innerHTML=`<h2 style="font-size:28px;margin-bottom:6px">Measure from</h2><p>With the camera, tap the picture to measure one spot, such as a face.</p><div class="srcs">${(Native.on?`<button id="cam-on" data-act="camera" aria-pressed="${cam.on&&cam.mode==='ref'}">Camera</button>${cam.hasLight?`<button id="cm-inc" data-cammode="inc" aria-pressed="${cam.on&&cam.mode==='inc'}">Light sensor</button>`:''}`:'')+`<button id="pickphoto" data-act="photo" aria-pressed="${!!photo}">Use my photo</button>`+Object.entries(SCENES).map(([k,s])=>`<button id="sc-${k}" data-scene="${k}" aria-pressed="${!photo&&!cam.on&&S.scene===k}">${s.name}</button>`).join('')}</div><button class="ghost" id="close" data-act="close">Back to the meter</button>`;
+ $('sheet').hidden=false;$('main').inert=true;$('sheet').scrollTop=0;$('close').focus({preventScroll:true})}
 const views={
 meter:{
- shell:()=>`<div class="fit"><div class="vf"><h2 class="brand">Equinox LM</h2><div class="img" data-part="vf" id="vf"></div><div class="ev" data-part="ev"></div><button class="hold" id="hold" data-act="hold" data-part="hold"></button><p class="hint" data-part="hint"></p></div>
- <div class="tabs" data-part="scenes"></div>
+ shell:()=>`<div class="fit"><div class="vf"><div class="img" data-part="vf" id="vf"></div></div>
+ <div class="read"><div class="ev" data-part="ev"></div><button id="source" data-act="source" data-part="source" aria-label="Change where the reading comes from"></button><button id="hold" data-act="hold" data-part="hold"></button></div>
  <div class="pad"><div class="fx" data-part="fx" role="group" aria-label="What do you want?"></div>
  <div class="trio" data-part="trio"></div><div class="note" data-part="note"></div>
  <button class="big red" id="use" data-act="sheet">Set these on my DSLR</button>
  <button class="about" id="about" data-act="about" data-part="about"></button></div></div>
- <div class="mini num" data-part="mini"></div><div class="pad" id="shot"><h3>About the shot</h3><div data-part="why"></div><div data-part="warn"></div>
+ <div class="mini num" data-part="mini"></div><div class="pad" id="shot"><h3>About the shot</h3><p class="mute" data-part="hint"></p><div data-part="why"></div><div data-part="warn"></div>
  <label>Lens<select id="lens" data-set="lens">${opts(S.lenses.map((l,i)=>[i,l.name]),S.lens)}</select></label>
  <div data-part="zoom"></div>
  <label>Your subject is<select id="move" data-set="move">${opts(Object.entries(MOVES).map(([k,m])=>[k,m.name]),S.move)}</select></label>
@@ -69,15 +73,15 @@ meter:{
  <p class="mute" data-part="dof"></p>
  <label for="comp"><span class="row"><span>Brighter or darker than metered</span><span data-part="compv"></span></span></label><input type="range" id="comp" min="-9" max="9" step="1" value="${S.comp}">
  <label class="tog"><input type="checkbox" id="tripod"${S.tripod?' checked':''}>Camera is on a tripod</label>
- ${cam.on||photo?'':`<div class="sec"><h3>Change the light</h3><p class="mute">${Native.on?'This is a drawn sample scene. Tap Camera above to measure real light.':'Only in this preview, where drawn scenes stand in for your camera.'}</p></div>
+ ${cam.on||photo?'':`<div class="sec"><h3>Change the light</h3><p class="mute">${Native.on?'This is a drawn sample scene. Tap its name under the picture and choose Camera to measure real light.':'Only in this preview, where drawn scenes stand in for your camera.'}</p></div>
  <label for="light"><span class="row"><span>Light in the scene</span><span data-part="lightv"></span></span></label><input type="range" id="light" min="-15" max="6" step="1" value="${S.light*3}">`}</div>`,
  parts(){const r=result(),w=warnings(r),d=depth(S.focal,r.a,S.dist,BODIES[S.body].crop);
   const shown=photo||cam.on?null:{...sc(),ev:sc().ev+S.light+S.cal/3};
   return{vf:cam.on?camView():photo?`<img src="${photo.url}" alt="Your photo">`:pic(shown,r,{focal:S.focal,dist:S.dist,crop:BODIES[S.body].crop,tripod:S.tripod,is:lens().is,spot:S.spot&&[S.spot.x,S.spot.y]}),
-  ev:`<b class="num">EV ${cam.on&&S.hold==null&&camEV()==null?'–':EV().toFixed(1)}</b><span>${S.hold!=null?'Reading held':cam.on?(cam.mode==='inc'?'Light sensor':cam.spot?'Spot reading':'Whole scene'):photo?'From your photo':S.spot?'Spot reading':'Whole scene'}</span>`,
+  ev:`<b class="num">EV ${cam.on&&S.hold==null&&camEV()==null?'–':EV().toFixed(1)}</b><span>${S.hold!=null?'Reading held':cam.on?(cam.mode==='inc'?'Light sensor':cam.spot?SPOT:'Whole scene'):photo?'Your photo':S.spot?SPOT:'Whole scene'}</span>`,
   hold:S.hold!=null?'Release':'Hold',
-  scenes:(Native.on?`<button id="cam-on" data-act="camera" aria-pressed="${cam.on&&cam.mode==='ref'}">Camera</button>${cam.hasLight?`<button id="cm-inc" data-cammode="inc" aria-pressed="${cam.on&&cam.mode==='inc'}">Light sensor</button>`:''}`:'')+`<button id="pickphoto" data-act="photo" aria-pressed="${!!photo}">Use my photo</button>`+Object.entries(SCENES).map(([k,s])=>`<button id="sc-${k}" data-scene="${k}" aria-pressed="${!photo&&!cam.on&&S.scene===k}">${s.name}</button>`).join(''),
-  hint:cam.on?camHint():photo?`Your phone took this at f/${+photo.n.toFixed(1)}, ${photo.t<1?'1/'+Math.round(1/photo.t):photo.t} s, ISO ${photo.iso}. That gives the light level.`:S.spot?'<button class="link" id="nospot" data-act="nospot">Measure the whole scene</button>':'Tap to measure one spot',
+  source:`<span>${cam.on?(cam.mode==='inc'?'Light sensor':'Camera'):photo?'My photo':sc().name}</span>`,
+  hint:cam.on?camHint():photo?`Your phone took this at f/${+photo.n.toFixed(1)}, ${photo.t<1?'1/'+Math.round(1/photo.t):photo.t} s, ISO ${photo.iso}. That gives the light level.`:'Tap the picture to measure one spot, such as a face. Tap Spot ✕ to measure the whole scene again.',
   fx:Object.entries(EFFECTS).map(([k,e])=>`<button id="fx-${k}" data-fx="${k}" aria-pressed="${S.effect===k}">${e.name}</button>`).join(''),
   trio:trio(r,r.manual?null:EFFECTS[S.effect].lead),
   why:`<p>${why(r)}</p>`,mini:`<span>${fA(r.a)}</span><span>${fT(r.t)}</span><span>${fS(r.s)}</span>`,
@@ -102,7 +106,7 @@ learn:{
 practice:{
  shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad"><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}</small></span></button></li>`).join('')}</ul></div>`;
   const t=TASKS.find(t=>t.id===S.task),x=S.try;
-  return `<div class="fit prac"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div><button class="hold back" data-act="tasks">All shots</button>${S.checked?`<p class="hint num">${fA(x.a)} &nbsp; ${fT(x.t)} &nbsp; ${fS(x.s)}</p>`:''}</div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><h3>${t.title}</h3><p class="brief">${t.brief}</p></div>
+  return `<div class="fit prac"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">All shots</button></div><p class="brief">${t.brief}</p></div>
   <div class="scale" data-part="scale" role="img" aria-label="Your camera’s meter"></div>
   ${[['a','Aperture',t.a0,27],['t','Shutter',T0,39],['s','ISO',0,24]].map(([k,n,lo,hi])=>`<div class="slide"><label for="try-${k}">${n}</label><input type="range" id="try-${k}" min="${lo}" max="${hi}" value="${x[k]}"><b class="num" data-part="v${k}"></b></div>`).join('')}
   <button class="big red" id="shoot" data-act="shoot">Take the photo</button></div>`}</div>`},
@@ -237,7 +241,7 @@ function judge(t,s,x){
  const err=s.ev-s.bias-setEV(x),okE=Math.abs(err)<=.5;
  const list=[[ 'Brightness is right',okE,`The photo is ${stops(Math.round(Math.abs(err)*3))} too ${err>0?'bright':'dark'}.${' '+(t.tip||s.tip||'Bring the red marker to 0.')}`],...t.want.map(([n,f,h])=>[n,f(x),h])];
  const ok=list.every(l=>l[1]);
- return `<div><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<div class="two"><button class="ghost" data-act="answer">Show an answer</button><button class="big" data-act="retry">Change settings</button></div>'}`}
+ return `<div><div class="row"><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3><button class="link" data-act="tasks">All shots</button></div><p class="num used">${fA(x.a)} &nbsp; ${fT(x.t)} &nbsp; ${fS(x.s)}</p></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<div class="two"><button class="ghost" data-act="answer">Show answer</button><button class="big" data-act="retry">Try again</button></div>'}`}
 const solved=(t,s,x)=>Math.abs(s.ev-s.bias-setEV(x))<=.5&&t.want.every(w=>w[1](x));
 
 // ---- drawing
@@ -250,7 +254,6 @@ function paint(){
 }
 function open(tab,top=true){
  $('toast').hidden=true;S.tab=tab;meterSwitch();const y=$('main').scrollTop;$('main').innerHTML=views[tab].shell();paint();$('main').scrollTop=top?0:y;
- if(tab==='meter'){const c=$('main').querySelector('.tabs [aria-pressed=true]');c.parentNode.scrollLeft=c.offsetLeft-130}
  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(location.hash.slice(1)!==tab)try{history.replaceState(null,'','#'+tab)}catch{}
 }
@@ -269,15 +272,16 @@ function sheet(){const r=result();picked=r;sheetLabel('Settings for your DSLR');
 function shut(){$('sheet').hidden=true;$('main').inert=false;$('use')?.focus({preventScroll:true})}
 const sheetLabel=t=>$('sheet').setAttribute('aria-label',t);
 
+const SPOT='<button class="link" id="nospot" data-act="nospot" aria-label="Spot reading. Measure the whole scene">Spot ✕</button>';
 const camView=()=>cam.error?`<div class="camoff"><p>${{denied:'Equinox LM needs the camera to measure light. Pictures from the meter are not saved.',none:'No back camera was found on this phone.',busy:'Another app is using the camera. Close it and try again.',values:'This phone does not share its camera exposure, so the camera can’t be used as a meter.'}[cam.error]||'The camera stopped.'}</p>${cam.error==='none'||cam.error==='values'?'':`<button class="ghost" data-act="camretry">${cam.error==='denied'?'Allow camera':'Try again'}</button>`}</div>`:`<div class="cam"><div class="fill" style="--r:${cam.r}"><img id="camimg" alt="Live camera view"${cam.src?` src="${cam.src}"`:''}>${cam.spot&&cam.mode==='ref'?`<i class="ring" style="left:${cam.spot[0]*100}%;top:${cam.spot[1]*100}%"></i>`:''}</div></div>`;
-const camHint=()=>(cam.mode==='inc'?'Hold the phone at your subject, with its screen facing the DSLR':cam.error?'':cam.spot?'<button class="link" id="nospot" data-act="nospot">Measure the whole scene</button>':'Tap to measure one spot');
+const camHint=()=>(cam.mode==='inc'?'Hold the phone at your subject, with its screen facing the DSLR':cam.error?'':'Tap the picture to measure one spot, such as a face. Tap Spot ✕ to measure the whole scene again.');
 let meterOn=false,camOK=false;
 try{camOK=localStorage.getItem(KEY+'-camera')==='1'}catch{}
 // The first time, wait for the loading screen to finish before asking to use the camera.
 const waiting=()=>!Splash.done&&!camOK;
 Splash.ready.then(()=>{Native.post('ready');meterSwitch()});
 function meterSwitch(){if(!Native.on)return;const want=S.tab==='meter'&&cam.on&&!waiting();if(want!==meterOn){meterOn=want;Native.post('meter',{on:want})}}
-function useCamera(mode='ref'){photo=null;cam.on=true;cam.mode=mode;S.spot=S.hold=S.manual=null;open('meter')}
+function useCamera(mode='ref'){photo=null;cam.on=true;cam.mode=mode;if(!$('sheet').hidden)shut();if(mode==='inc')toast('Hold the phone at your subject, with its screen facing the DSLR.');S.spot=S.hold=S.manual=null;open('meter')}
 Native.handlers.frame=m=>{
  if(!cam.on||S.hold!=null)return;
  if(!camOK){camOK=true;try{localStorage.setItem(KEY+'-camera','1')}catch{}}
@@ -303,7 +307,7 @@ const acts={
  progress(){S.lesson='_progress';cmp={a:null,b:null,w:50};open('learn')},
  async del(){await Photos.remove(viewing);cmp={a:null,b:null,w:50};shut();open('learn',false);toast('Photo deleted.')},
  hold(){S.hold=S.hold!=null?null:live();paint()},auto(){S.manual=null;paint()},nospot(){S.spot=cam.spot=cam.ev=shownEV=null;Native.post('spot',{x:-1,y:-1});paint()},
- photo(){$('photo').click()},sheet,close:shut,
+ source:sourceSheet,photo(){if(!$('sheet').hidden)shut();$('photo').click()},sheet,close:shut,
  save(){const r=picked;S.saved.unshift({v:`${fA(r.a)}, ${fT(r.t)}, ${fS(r.s)}`,n:`${EFFECTS[S.effect].name}, ${cam.on?'live reading':photo?'your photo':sc().name}, ${new Date().toLocaleDateString()}`});S.saved=S.saved.slice(0,30);keep();shut();toast('Saved. Find it under My gear.')},
  lessons(){S.lesson=null;open('learn')},tasks(){S.task=null;open('practice')},
  tryfx(){const l=LESSONS.find(l=>l.id===S.lesson);if(l.demo?.scene)setScene(l.demo.scene);S.effect=l.effect;S.manual=null;open('meter')},
@@ -331,7 +335,7 @@ document.addEventListener('click',e=>{
  else if(d.go){if(!$('sheet').hidden)shut();go[d.go]()}
  else if(d.act)acts[d.act]();
  else if(d.cammode)useCamera(d.cammode)
- else if(d.scene){setScene(d.scene);open('meter')}
+ else if(d.scene){if(!$('sheet').hidden)shut();setScene(d.scene);open('meter')}
  else if(d.fx){S.effect=d.fx;S.manual=null;paint()}
  else if(d.step){const[k,n]=d.step.split(','),r=result();
   if(r.e)return toast('Settings are already at their limit in this light.');

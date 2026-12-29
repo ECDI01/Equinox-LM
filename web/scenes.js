@@ -54,7 +54,7 @@ function pic(sc,x,o={}){
  const id='p'+picN++,f=o.focal||sc.focal,d=o.dist||sc.dist,crop=o.crop||1,sec=secs(x.t);
  const clear=v=>v<.3?0:v;
  const bg=clear(f*f/(AP[x.a]*d*1000)/(36/crop)*400/3.2);
- const sub=typeof sc.sub==='function'?sc.sub(sec):sc.sub,deep=sc.deep?clear(sc.deep[1]/AP[x.a]-1.8):0;   // the last part matters only below about f/8
+ const sub=typeof sc.sub==='function'?sc.sub(sec):sc.sub,deep=sc.deep?clear(sc.deep[1]*(1/AP[x.a]-1/(sc.deep[2]||8))):0;   // sharp from f/8, or from the scene's own f-number
  const mv=sc.v.map(v=>clear(Math.min(v*sec,110)/3.2));
  const shake=o.tripod?0:clear(clamp((2**((handT(f,crop,o.is)-x.t)/3)-1.3)*.55,0,7));
  const light=2**(clamp(sc.ev-sc.bias-setEV(x)-(o.nd||0),-6,6)*.5);
