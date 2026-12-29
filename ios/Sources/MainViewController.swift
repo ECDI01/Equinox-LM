@@ -7,6 +7,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
     private(set) var web: WKWebView!
     private var meter: CameraMeter!
     private var wantMeter = false
+    private lazy var store = Store { [weak self] in self?.toWeb($0) }
     private var active = true
     private var awake = false          // the long exposure countdown keeps the screen on
     private let places = CLLocationManager()
@@ -84,6 +85,15 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
             view.backgroundColor = back; web.backgroundColor = back
             setNeedsStatusBarAppearanceUpdate()
         case "awake": awake = m["on"] as? Bool ?? false; update(ask: false)
+        case "store":
+            let ask = m["ask"] as? String ?? ""
+            Task { @MainActor in
+                switch ask {
+                case "buy": await store.buy()
+                case "restore": await store.restore()
+                default: await store.state()
+                }
+            }
         case "locate": locating = true; places.delegate = self; findPlace()
         case "spot": meter.setSpot(x: m["x"] as? Double ?? -1, y: m["y"] as? Double ?? -1)
         case "share": share(m["data"] as? String ?? "")

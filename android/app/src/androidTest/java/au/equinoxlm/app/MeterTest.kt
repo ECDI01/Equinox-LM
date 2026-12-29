@@ -131,4 +131,18 @@ class MeterTest {
         js("document.getElementById('tool-fov').click()")
         waitFor("document.querySelector('svg.fov').getBoundingClientRect().height>100")
     }
+
+    /** The GitHub copy has everything open, and its switch shows the free version and the offer. */
+    @Test fun freeVersionPreview() {
+        waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
+        js("document.querySelector('[data-tab=gear]').click()")
+        if (js("!!document.getElementById('tryfree')") != "true") js("EquinoxNative.back()")
+        waitFor("document.getElementById('tryfree')&&!document.getElementById('tryfree').checked")
+        js("document.getElementById('tryfree').click()")
+        js("document.querySelector('[data-tab=tools]').click()")
+        js("document.getElementById('tool-plan').click()")
+        waitFor("document.getElementById('buy')&&!document.getElementById('sheet').hidden")
+        js("document.getElementById('buy').click()")
+        waitFor("document.getElementById('sheet').hidden&&!document.querySelector('.lock')")
+    }
 }

@@ -5,7 +5,7 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,tool:null,plan:{},places:[],dof:{k:'1',f:'24',a:18,d:24},nd:{t:18,a:10,b:0,wait:true},ndRun:null,pack:{kind:'any',on:{},extra:[],hide:[]},star:{k:'1',mp:'24',f:'24',dec:'0',a:9},lapse:{way:'gap',min:'30',v:'10',gap:'5',fps:'25',mb:'25'},fl:{gn:'40',iso:'100',p:'4',mod:'0',d:20},fov:{k:'1',f:'50',d:28,tall:'wide'},film:{tab:'log',roll:null,kind:'hp5',t:'10'},rolls:[],cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,tool:null,plan:{},places:[],dof:{k:'1',f:'24',a:18,d:24},nd:{t:18,a:10,b:0,wait:true},ndRun:null,shop:null,tryFree:false,pack:{kind:'any',on:{},extra:[],hide:[]},star:{k:'1',mp:'24',f:'24',dec:'0',a:9},lapse:{way:'gap',min:'30',v:'10',gap:'5',fps:'25',mb:'25'},fl:{gn:'40',iso:'100',p:'4',mod:'0',d:20},fov:{k:'1',f:'50',d:28,tall:'wide'},film:{tab:'log',roll:null,kind:'hp5',t:'10'},rolls:[],cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(S.draft&&!S.draft.status)S.draft.status='new';
 if(!SCENES[S.scene]){S.scene='park'}
@@ -100,7 +100,7 @@ meter:{
   distv:metres(S.dist),dof:`Sharp from ${metres(d.near)} to ${metres(d.far)}.`,compv:signed(S.comp),lightv:signed(Math.round(S.light*3))}}},
 
 learn:{
- shell:()=>S.lesson==='_progress'?progressShell():S.lesson?lessonShell(LESSONS.find(l=>l.id===S.lesson)):head('Learn',`${LESSONS.length} short lessons, from first steps to full recipes. Each ends with photos to take, on your DSLR or your phone.`)+`<div class="pad"><div data-part="prog"></div>${GROUPS.map(([g,ids])=>`<h3 class="grp">${g}</h3><ul class="list">${ids.map(i=>LESSONS.find(l=>l.id===i)).map(l=>`<li><button data-lesson="${l.id}"><span class="th">${thumb(l)}</span><span><b>${l.title}</b><small>${S.done[l.id]?(S.shot[l.id]?'Done, photo taken':'Lesson done, photo to take'):l.min+' min'}</small></span></button></li>`).join('')}</ul>`).join('')}</div>`,
+ shell:()=>S.lesson==='_progress'?progressShell():S.lesson?lessonShell(LESSONS.find(l=>l.id===S.lesson)):head('Learn',`${LESSONS.length} short lessons, from first steps to full recipes. Each ends with photos to take, on your DSLR or your phone.`)+`<div class="pad"><div data-part="prog"></div>${GROUPS.map(([g,ids])=>`<h3 class="grp">${g}</h3><ul class="list">${ids.map(i=>LESSONS.find(l=>l.id===i)).map(l=>`<li><button data-lesson="${l.id}"><span class="th">${thumb(l)}</span><span><b>${l.title}${paid.mark('lessons',l.id)}</b><small>${S.done[l.id]?(S.shot[l.id]?'Done, photo taken':'Lesson done, photo to take'):l.min+' min'}</small></span></button></li>`).join('')}</ul>`).join('')}</div>`,
  parts(){if(S.lesson==='_progress')return progressParts();if(!S.lesson){const n=LESSONS.filter(l=>S.done[l.id]).length;return{prog:`<p class="row"><span>${n} of ${LESSONS.length} lessons done</span></p><div class="bar"><i style="width:${n/LESSONS.length*100}%"></i></div><button class="ghost" id="myprog" data-act="progress" style="margin-top:14px">My photos and progress${Photos.list.length?` (${Photos.list.length})`:''}</button>`}}
   const l=LESSONS.find(l=>l.id===S.lesson),p={};
   if(l.demo?.ball)p.demo=ball(S.demo.v??40);
@@ -111,7 +111,7 @@ learn:{
   const i=LESSONS.indexOf(l);p.next=S.done[l.id]&&LESSONS[i+1]?`<button class="big" data-lesson="${LESSONS[i+1].id}" id="next">Next: ${LESSONS[i+1].title}</button>`:'';return p}},
 
 practice:{
- shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad">${testCard()}<h3 class="grp">Practise without a clock</h3><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan,focal:t.start.f})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}${S.best[t.id]?`, best ${secsT(S.best[t.id])}`:''}</small></span></button></li>`).join('')}</ul></div>`;
+ shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad">${testCard()}<h3 class="grp">Practise without a clock</h3><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan,focal:t.start.f})}</span><span><b>${t.title}${paid.mark('tasks',t.id)}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}${S.best[t.id]?`, best ${secsT(S.best[t.id])}`:''}</small></span></button></li>`).join('')}</ul></div>`;
   const t=TASKS.find(t=>t.id===S.task),x=S.try;
   return `<div class="fit prac${x.l||x.k?' lensed':''}${x.k?' lamps':''}${x.k&&S.checked?' tight':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">${test?'End test':'All shots'}</button></div><p class="brief">${t.brief}</p></div>
   <div class="scale" data-part="scale" role="img" aria-label="${x.k?'Flash meter':'Your camera’s meter'}"></div>
@@ -137,7 +137,7 @@ gear:{
  <p class="fld">Add a lens</p><div class="two"><label>Shortest, mm<input type="number" id="l-f1" min="8" max="800" placeholder="100"></label><label>Longest, mm<input type="number" id="l-f2" min="8" max="800" placeholder="100"></label></div>
  <div class="two"><label>Widest f-number<input type="number" id="l-n1" min="1" max="8" step="0.1" placeholder="2.8"></label><label>At longest zoom<input type="number" id="l-n2" min="1" max="8" step="0.1" placeholder="2.8"></label></div>
  <label class="tog"><input type="checkbox" id="l-is">Has image stabilisation</label><button class="ghost" id="addlens" data-act="addlens">Add lens</button>
- <div class="sec"><h3>Match the meter to your DSLR</h3></div><p>Point the phone and the DSLR at the same plain wall. Hold the reading here, then enter what the DSLR’s own meter suggests.</p>
+ ${paid.card()}<div class="sec"><h3>Match the meter to your DSLR</h3></div><p>Point the phone and the DSLR at the same plain wall. Hold the reading here, then enter what the DSLR’s own meter suggests.</p>
  <div class="three"><label>Aperture<select id="cal-a">${opts(AP.slice(0,28).map((_,i)=>[i,fA(i)]),S.calIn.a)}</select></label><label>Shutter<select id="cal-t">${opts(SH.map((n,i)=>[i+T0,n]),S.calIn.t)}</select></label><label>ISO<select id="cal-s">${opts(IS.map((n,i)=>[i+S0,n.toLocaleString('en-US')]),S.calIn.s)}</select></label></div>
  <div data-part="cal"></div>
  <div class="sec"><h3>Saved settings</h3></div><div data-part="saved"></div></div>`,
@@ -399,7 +399,7 @@ function finishTest(){test.ms=Math.max(1,Date.now()-test.t0);S.times=[...S.times
 function testResult(){const d=test.old==null?null:test.old-test.ms;
  return `<p class="time num">${secsT(test.ms)}</p><p class="pb${d==null||d>0?' good':''}">${d==null?'First time on this shot. Now beat it!':d>0?(g=>g?`New personal best, ${secsT(g)} faster.`:'New personal best, by a whisker!')(Math.floor(test.old/100)*100-Math.floor(test.ms/100)*100):`Your personal best is ${secsT(test.old)}.`}</p>`}
 function testCard(){const b=Object.entries(S.best).sort((x,y)=>x[1]-y[1]),n=S.times.length;
- return `<section class="tcard"><h3>Test yourself</h3><p>Get a random shot right as fast as you can. The clock starts straight away.</p><button class="big red" id="starttest" data-act="starttest">Start a test</button>${b.length?`<dl><div><dt>Fastest</dt><dd class="num">${secsT(b[0][1])}</dd></div><div><dt>Average of last ${n}</dt><dd class="num">${secsT(S.times.reduce((x,y)=>x+y)/n)}</dd></div><div><dt>Shots timed</dt><dd class="num">${b.length} of ${TASKS.length}</dd></div></dl>
+ return `<section class="tcard"><h3>Test yourself${paid.locked()?paid.lock:''}</h3><p>Get a random shot right as fast as you can. The clock starts straight away.</p><button class="big red" id="starttest" data-act="starttest">Start a test</button>${b.length?`<dl><div><dt>Fastest</dt><dd class="num">${secsT(b[0][1])}</dd></div><div><dt>Average of last ${n}</dt><dd class="num">${secsT(S.times.reduce((x,y)=>x+y)/n)}</dd></div><div><dt>Shots timed</dt><dd class="num">${b.length} of ${TASKS.length}</dd></div></dl>
  <details id="bests"><summary>Personal bests</summary><ol>${b.map(([id,ms])=>`<li><button data-race="${id}" aria-label="Race ${TASKS.find(t=>t.id===id).title} again"><span>${TASKS.find(t=>t.id===id).title}</span><b class="num">${secsT(ms)}</b></button></li>`).join('')}</ol><p class="mute">Tap a shot to race it again.</p></details>`:''}</section>`}
 function setTask(id){test=null;S.task=id;S.try={...TASKS.find(t=>t.id===id).start};S.checked=false}
 function sheet(){const r=result();picked=r;sheetLabel('Settings for your DSLR');
@@ -413,13 +413,14 @@ const sheetLabel=t=>$('sheet').setAttribute('aria-label',t);
 
 const SPOT='<button class="link" id="nospot" data-act="nospot" aria-label="Spot reading. Measure the whole scene">Spot ✕</button>';
 const camView=()=>cam.error?`<div class="camoff"><p>${{denied:'Equinox LM needs the camera to measure light. Pictures from the meter are not saved.',none:'No back camera was found on this phone.',busy:'Another app is using the camera. Close it and try again.',values:'This phone does not share its camera exposure, so the camera can’t be used as a meter.'}[cam.error]||'The camera stopped.'}</p>${cam.error==='none'||cam.error==='values'?'':`<button class="ghost" data-act="camretry">${cam.error==='denied'?'Allow camera':'Try again'}</button>`}</div>`:`<div class="cam"><div class="fill" style="--r:${cam.r}"><img id="camimg" alt="Live camera view"${cam.src?` src="${cam.src}"`:''}>${cam.spot&&cam.mode==='ref'?`<i class="ring" style="left:${cam.spot[0]*100}%;top:${cam.spot[1]*100}%"></i>`:''}</div></div>`;
-const tools=Tools(S,{$,esc,opts,head,open,paint,toast,calcShell,calcParts,SENSORS,meterNow:()=>result().t});views.tools=tools.view;
+const paid=Unlock(S,{$,open,shut,toast,sheetLabel});paid.tidy();Native.handlers.store=m=>paid.got(m);
+const tools=Tools(S,{paid,$,esc,opts,head,open,paint,toast,calcShell,calcParts,SENSORS,meterNow:()=>result().t});views.tools=tools.view;
 const camHint=()=>(cam.mode==='inc'?'Hold the phone at your subject, with its screen facing the DSLR':cam.error?'':'Tap the picture to measure one spot, such as a face. Tap Spot ✕ to measure the whole scene again.');
 let meterOn=false,camOK=false;
 try{camOK=localStorage.getItem(KEY+'-camera')==='1'}catch{}
 // The first time, wait for the loading screen to finish before asking to use the camera.
 const waiting=()=>!Splash.done&&!camOK;
-Splash.ready.then(()=>{Native.post('ready');setTheme();meterSwitch()});
+Splash.ready.then(()=>{Native.post('ready');Native.post('store',{ask:'state'});setTheme();meterSwitch()});
 function meterSwitch(){if(!Native.on)return;const want=S.tab==='meter'&&cam.on&&!waiting();if(want!==meterOn){meterOn=want;Native.post('meter',{on:want})}}
 function useCamera(mode='ref'){photo=null;cam.on=true;cam.mode=mode;if(!$('sheet').hidden)shut();if(mode==='inc')toast('Hold the phone at your subject, with its screen facing the DSLR.');S.spot=S.hold=S.manual=null;open('meter')}
 Native.handlers.frame=m=>{
@@ -442,7 +443,7 @@ function tick(force){const now=performance.now(),e=camEV();
  if(!force&&shownEV!=null&&(now-cam.at<250||(e!=null&&Math.abs(e-shownEV)<.08)))return;
  cam.at=now;shownEV=e;paint()}
 Native.handlers.location=m=>{if(m.lat==null)tools.failed(m.reason);else tools.located(m.lat,m.lon)};
-const acts={...orderActs,...tools.acts,
+const acts={...orderActs,...tools.acts,...paid.acts,
  camera(){useCamera()},about(){$('main').scrollTop=$('shot').offsetTop-$('main').querySelector('.mini').offsetHeight},
  camretry(){cam.error=null;paint();Native.post('meter',{on:true,ask:true})},
  sharecard(){sendCard('share')},
@@ -473,7 +474,7 @@ document.addEventListener('click',e=>{
    const z=e.target.closest('[data-ev]');if(!z)return;
    const m=$('vf').querySelector('svg').getScreenCTM(),v=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());S.spot={d:+z.dataset.ev,x:v.x,y:v.y};S.hold=S.manual=null;paint()}
   return}
- const d=b.dataset;
+ const d=b.dataset;if(paid.stops(d))return;
  if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;if(d.tab==='practice'){S.task=null;test=null}if(d.tab==='gear')S.page=null;if(d.tab==='tools')S.tool=null}open(d.tab)}
  else if(d.go){if(!$('sheet').hidden)shut();go[d.go]()}
  else if(d.act)acts[d.act]();
@@ -522,7 +523,7 @@ document.addEventListener('input',e=>{
  paint()});
 document.addEventListener('change',e=>{
  const t=e.target;
- if(tools.change(t))return;
+ if(paid.change(t)||tools.change(t))return;
  if(t.id==='c-k'){calc().k=t.value;paint();return}
  if(t.dataset.set){const k=t.dataset.set;if(k==='lens')setLens(+t.value);else{S[k]=['body','move'].includes(k)?t.value:+t.value;S.manual=null}paint()}
  else if(t.id==='cardlabels'){card.labels=t.checked;drawCard()}

@@ -8,6 +8,7 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
+    EQUINOX_STORE: "NO"          # set to YES for the App Store build, which has the free version and paid unlock
     CODE_SIGN_STYLE: Automatic
 targets:
   EquinoxLM:
@@ -25,6 +26,7 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Equinox LM
+        EquinoxStore: $(EQUINOX_STORE)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: { UIColorName: Launch }

@@ -34,6 +34,7 @@ class MainActivity : Activity(), SensorEventListener {
     lateinit var web: WebView
         private set
     private lateinit var meter: CameraMeter
+    private lateinit var store: Store
     private lateinit var sensors: SensorManager
     private var wantMeter = false
     private var resumed = false
@@ -90,6 +91,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         setContentView(root)
+        store = Store(this, ::toWeb)
         web.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/web/index.html")
     }
 
@@ -103,6 +105,7 @@ class MainActivity : Activity(), SensorEventListener {
                     "theme" -> theme(m.getBoolean("dark"))
                     "awake" -> { awake = m.getBoolean("on"); keepOn() }
                     "locate" -> locate()
+                    "store" -> when (m.optString("ask")) { "buy" -> store.buy(); "restore" -> store.restore(); else -> store.state() }
                     "spot" -> meter.spot(m.getDouble("x").toFloat(), m.getDouble("y").toFloat())
                     "share" -> share(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
                     "save" -> save(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
@@ -200,9 +203,9 @@ class MainActivity : Activity(), SensorEventListener {
         if (wantMeter && resumed) { if (ok) meter.start() else denied() }
     }
 
-    override fun onResume() { super.onResume(); resumed = true; web.onResume(); keepOn(); if (wantMeter) startMeter(false) }
+    override fun onResume() { super.onResume(); resumed = true; web.onResume(); store.resume(); keepOn(); if (wantMeter) startMeter(false) }
     override fun onPause() { resumed = false; stopMeter(); web.onPause(); super.onPause() }
-    override fun onDestroy() { meter.stop(); (web.parent as? ViewGroup)?.removeView(web); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { meter.stop(); store.close(); (web.parent as? ViewGroup)?.removeView(web); web.destroy(); super.onDestroy() }
 
     override fun onSensorChanged(e: SensorEvent) { toWeb(JSONObject().put("type", "light").put("lux", e.values[0].toDouble())) }
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}

@@ -1,5 +1,5 @@
 // Tools tab: planner, depth of field, long exposure and shoot checklist. app.js passes in its state and helpers.
-function Tools(S,{$,esc,opts,head,open,paint,toast,calcShell,calcParts,SENSORS,span,meterNow}){
+function Tools(S,{paid,$,esc,opts,head,open,paint,toast,calcShell,calcParts,SENSORS,span,meterNow}){
 const num=s=>parseFloat(String(s).replace(',','.')),go=(t,top=true)=>{S.tool=t;open('tools',top)};
 const page=(title,html)=>`<div class="pad tool"><button class="link" data-act="alltools">All tools</button><h2 style="font-size:32px;margin:0">${title}</h2>${html}</div>`;
 const row=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`;
@@ -115,7 +115,7 @@ const LIST={plan:['Sun, moon and Milky Way','Golden hour, moonrise and dark skie
 const GROUPS2=[['Plan a shoot',['plan','pack','lapse']],['Work out the settings',['dof','nd','star','flash']],['Lenses',['fov','crop']],['Film',['film']]];
 const SHELL={plan:planShell,dof:dofShell,nd:ndShell,pack:packShell,crop:calcShell,...more.SHELL},PARTS={plan:planParts,dof:dofParts,nd:ndParts,pack:packParts,crop:calcParts,...more.PARTS};
 return{
- view:{shell:()=>SHELL[S.tool]?.()??head('Tools','Plan a shoot and work out the numbers. Everything here works without internet.')+`<div class="pad">${GROUPS2.map(([g,ks])=>`<div class="tgrp"><h3>${g}</h3><ul class="tools">${ks.map(k=>[k,...LIST[k]]).map(([k,n,d])=>`<li><button class="ghost next" id="tool-${k}" data-tool="${k}"><span>${n}<small>${k==='nd'&&S.ndRun?'Countdown running':d}</small></span></button></li>`).join('')}</ul></div>`).join('')}</div>`,parts:()=>PARTS[S.tool]?.()??{}},
+ view:{shell:()=>SHELL[S.tool]?.()??head('Tools','Plan a shoot and work out the numbers. Everything here works without internet.')+`<div class="pad">${GROUPS2.map(([g,ks])=>`<div class="tgrp"><h3>${g}</h3><ul class="tools">${ks.map(k=>[k,...LIST[k]]).map(([k,n,d])=>`<li><button class="ghost next" id="tool-${k}" data-tool="${k}"><span>${n}${paid.mark('tools',k)}<small>${k==='nd'&&S.ndRun?'Countdown running':d}</small></span></button></li>`).join('')}</ul></div>`).join('')}</div>`,parts:()=>PARTS[S.tool]?.()??{}},
  openCalc(top){go('crop',top)},
  back(){if(!S.tool)return false;if(more.back())return true;S.tool=null;open('tools');return true},
   located,failed,
