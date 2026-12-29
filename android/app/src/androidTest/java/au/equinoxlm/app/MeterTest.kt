@@ -46,12 +46,26 @@ class MeterTest {
     }
 
     @Test fun lessonsOpenAndBackWorks() {
-        waitFor("window.EquinoxNative&&document.querySelector('nav')")
+        // the tab bar is in the page before the scripts run, so wait for a screen they have drawn
+        waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
         js("document.querySelector('[data-tab=learn]').click()")
         assertEquals("39", js("document.querySelectorAll('[data-lesson]').length"))
         js("document.querySelector('[data-lesson=fireworks]').click()")
         waitFor("document.querySelector('.demo svg')")
         assertEquals("true", js("EquinoxNative.back()"))
         waitFor("document.querySelectorAll('[data-lesson]').length===39")
+    }
+
+    /** An order ticked as arrived must join the lens list. */
+    @Test fun arrivedOrderMovesToGear() {
+        waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
+        js("document.querySelector('[data-tab=gear]').click()")
+        js("document.getElementById('orders').click()"); js("document.getElementById('neworder').click()")
+        js("var n=document.getElementById('o-name');n.value='Test 35mm f/2';n.dispatchEvent(new Event('input',{bubbles:true}))")
+        js("document.getElementById('saveorder').click()")
+        assertEquals("true", js("document.querySelectorAll('[data-arrive]').length===1"))
+        js("document.querySelector('[data-arrive]').click()")
+        assertEquals("true", js("EquinoxNative.back()"))
+        waitFor("/Test 35mm/.test(document.querySelector('[data-part=lenses]').innerText)")
     }
 }
