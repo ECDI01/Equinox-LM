@@ -3,7 +3,7 @@
     <!-- Android 12 and later show their own launch screen first: keep it plain black so ours follows on from it. -->
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ink</item>
-        <item name="android:colorAccent">@color/red</item>
+        <item name="android:colorAccent">@color/rust</item>
         <item name="android:windowSplashScreenBackground">@color/ink</item>
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>

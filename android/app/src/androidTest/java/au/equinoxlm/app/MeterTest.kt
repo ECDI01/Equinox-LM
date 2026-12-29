@@ -50,6 +50,11 @@ class MeterTest {
         waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
         js("document.querySelector('[data-tab=learn]').click()")
         assertEquals("50", js("document.querySelectorAll('[data-lesson]').length"))
+        for (t in listOf("light", "dark")) {
+            if (js("document.getElementById('theme').dataset.themeTo") == "\"$t\"") js("document.getElementById('theme').click()")
+            val back = if (t == "light") "rgb(255, 255, 255)" else "rgb(22, 22, 22)"
+            waitFor("getComputedStyle(document.querySelector('.app')).backgroundColor==='$back'")
+        }
         js("document.querySelector('[data-lesson=fireworks]').click()")
         waitFor("document.querySelector('.demo svg')")
         assertEquals("true", js("EquinoxNative.back()"))

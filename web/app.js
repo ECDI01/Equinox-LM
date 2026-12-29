@@ -5,7 +5,7 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(S.draft&&!S.draft.status)S.draft.status='new';
 if(!SCENES[S.scene]){S.scene='park'}
@@ -53,7 +53,12 @@ function why(r){
 }
 const trio=(r,lead,act)=>[['a','Aperture',fA(r.a)],['t','Shutter',fT(r.t)],['s','ISO',fS(r.s).slice(4)]].map(([k,n,v])=>`<div class="${k===lead?'lead':''}"><span>${n}</span><b class="num">${v}</b><div class="step"><button id="${k}-" data-step="${k},-1" aria-label="Lower ${n}">−</button><button id="${k}+" data-step="${k},1" aria-label="Raise ${n}">+</button></div></div>`).join('');
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(n)}</option>`).join('');
-const head=(t,p)=>`<div class="head"><h2>${t}</h2><p>${p}</p></div>`;
+// ---- light and dark theme: follows the phone until the toggle is used
+const phoneDark=matchMedia('(prefers-color-scheme:dark)'),isDark=()=>S.theme?S.theme==='dark':phoneDark.matches;
+function setTheme(t=S.theme){S.theme=t;if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;if(Splash.done)Native.post('theme',{dark:isDark()})}
+phoneDark.addEventListener('change',()=>setTheme());setTheme();
+const themeIcon=()=>isDark()?'<circle cx="12" cy="12" r="4.500"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800"/>':'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>';
+const head=(t,p)=>`<div class="head"><h2>${t}</h2><button class="theme" id="theme" data-theme-to="${isDark()?'light':'dark'}" aria-label="Switch to ${isDark()?'light':'dark'} theme"><svg viewBox="0 0 24 24" aria-hidden="true">${themeIcon()}</svg></button><p>${p}</p></div>`;
 
 // Where the reading comes from: shown on its own page so nothing covers the picture
 function sourceSheet(){sheetLabel('Measure from');
@@ -123,6 +128,7 @@ practice:{
 
 gear:{
  shell:()=>gearPage()??head('My gear','The app only suggests settings your camera and lenses can use.')+`<div class="pad"><button class="ghost next" id="orders" data-act="orders"><span>Orders and deliveries<small>${((n,w)=>[n&&n+' not shipped',w&&w+' on the way'].filter(Boolean).join(', ')||(S.orders.length?'Nothing on the way':'Log a purchase and tick it when it arrives'))(...['new','way'].map(k=>S.orders.filter(o=>o.status===k).length))}</small></span></button>
+ <p class="fld">Theme</p><div class="seg" role="group" aria-label="Theme">${[['light','Light'],['dark','Dark']].map(([k,n])=>`<button id="th-${k}" data-theme-to="${k}" aria-pressed="${isDark()===(k==='dark')}">${n}</button>`).join('')}</div>
  <label>Camera<select id="body" data-set="body">${opts(Object.entries(BODIES).map(([k,b])=>[k,b.name]),S.body)}</select></label>
  <div class="two"><label>Lowest ISO<select id="sMin" data-set="sMin">${opts([-3,0,3].map(s=>[s,fS(s).slice(4)]),S.sMin)}</select></label><label>Highest ISO you accept<select id="sMax" data-set="sMax">${opts([12,15,18,21,24,27].map(s=>[s,fS(s).slice(4)]),S.sMax)}</select></label></div>
  <label>Fastest shutter speed<select id="tMax" data-set="tMax">${opts([[36,'1/4000'],[39,'1/8000']],S.tMax)}</select></label>
@@ -273,7 +279,7 @@ async function drawCard(){
   if(labels){g.fillStyle='#161616';g.font=`600 38px ${font}`;g.textBaseline='middle';const t=nameOf(p);g.fillText(t,x+24,y+h+bar/2+2,pw-48);
    const tw=g.measureText(t).width;if(p.ex){g.font=`500 28px ${font}`;g.fillStyle='#5a5a56';const e=expo(p.ex),ew=g.measureText(e).width;if(tw+ew+76<pw){g.textAlign='right';g.fillText(e,x+pw-24,y+h+bar/2+3);g.textAlign='left'}}}});
  im.forEach(s=>s.close());
- const fy=c.height-foot;g.fillStyle='#111';g.fillRect(0,fy,W,foot);g.fillStyle='#c4231a';g.fillRect(0,fy,14,foot);g.fillStyle='#fff';g.textBaseline='middle';
+ const fy=c.height-foot;g.fillStyle='#111';g.fillRect(0,fy,W,foot);g.fillStyle='#b5480f';g.fillRect(0,fy,14,foot);g.fillStyle='#fff';g.textBaseline='middle';
  g.font=`600 38px ${font}`;const br='Equinox LM',bw=g.measureText(br).width;g.fillText(br,W-bw-28,fy+foot/2+2);
  const l1=LESSONS.find(l=>l.id===a.lesson).title,l2=LESSONS.find(l=>l.id===b.lesson).title;g.font=`500 32px ${font}`;g.fillText(l1===l2?l1:'My progress',38,fy+foot/2+2,W-bw-110);
  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.92));if(run!==cardRun)return;card.blob=blob;if(card.url)URL.revokeObjectURL(card.url);card.url=URL.createObjectURL(card.blob);
@@ -375,7 +381,7 @@ let meterOn=false,camOK=false;
 try{camOK=localStorage.getItem(KEY+'-camera')==='1'}catch{}
 // The first time, wait for the loading screen to finish before asking to use the camera.
 const waiting=()=>!Splash.done&&!camOK;
-Splash.ready.then(()=>{Native.post('ready');meterSwitch()});
+Splash.ready.then(()=>{Native.post('ready');setTheme();meterSwitch()});
 function meterSwitch(){if(!Native.on)return;const want=S.tab==='meter'&&cam.on&&!waiting();if(want!==meterOn){meterOn=want;Native.post('meter',{on:want})}}
 function useCamera(mode='ref'){photo=null;cam.on=true;cam.mode=mode;if(!$('sheet').hidden)shut();if(mode==='inc')toast('Hold the phone at your subject, with its screen facing the DSLR.');S.spot=S.hold=S.manual=null;open('meter')}
 Native.handlers.frame=m=>{
@@ -447,6 +453,7 @@ document.addEventListener('click',e=>{
  else if(d.ans){S.answer=+d.ans;if(S.answer===LESSONS.find(l=>l.id===S.lesson).r)S.done[S.lesson]=true;paint()}
  else if(d.light){S.try.k=d.light;S.checked=false;open('practice');$('light-'+d.light).focus({preventScroll:true})}
  else if(d.kit){const x=S.try,l=KIT[d.kit];x.l=d.kit;x.f=l.f1;x.a=Math.max(x.a,kitMin(x));S.checked=false;open('practice');$('kit-'+d.kit).focus({preventScroll:true})}
+ else if(d.themeTo){setTheme(d.themeTo);const id=e.target.closest('button').id;open(S.tab,false);$(id)?.focus({preventScroll:true})}
  else if(d.race)startTest(d.race)
  else if(d.task){setTask(d.task);open('practice')}
  else if(d.rm){const i=+d.rm,o=order(S.lenses[i].order);if(o)o.gone=true;dropLens(i);open('gear',false)}

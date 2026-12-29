@@ -97,12 +97,24 @@ class MainActivity : Activity(), SensorEventListener {
                 when (m.getString("type")) {
                     "meter" -> { wantMeter = m.getBoolean("on"); if (wantMeter) startMeter(m.optBoolean("ask")) else stopMeter() }
                     "ready" -> { val ink = Color.rgb(17, 17, 17); web.setBackgroundColor(ink); (web.parent as View).setBackgroundColor(ink) }
+                    "theme" -> theme(m.getBoolean("dark"))
                     "spot" -> meter.spot(m.getDouble("x").toFloat(), m.getDouble("y").toFloat())
                     "share" -> share(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
                     "save" -> save(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
                 }
             }
         }
+    }
+
+    /** Match the strips behind the phone's own bars to the app's theme. */
+    @Suppress("DEPRECATION")
+    private fun theme(dark: Boolean) {
+        val back = if (dark) Color.rgb(22, 22, 22) else Color.WHITE
+        web.setBackgroundColor(back); (web.parent as View).setBackgroundColor(back)
+        window.statusBarColor = back; window.navigationBarColor = back
+        val light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val view = window.decorView
+        view.systemUiVisibility = if (dark) view.systemUiVisibility and light.inv() else view.systemUiVisibility or light
     }
 
     fun toWeb(m: JSONObject) {

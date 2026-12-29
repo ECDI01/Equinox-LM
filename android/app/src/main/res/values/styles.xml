@@ -2,8 +2,8 @@
 <resources>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ink</item>
-        <item name="android:colorAccent">@color/red</item>
+        <item name="android:colorAccent">@color/rust</item>
     </style>
     <color name="ink">#000000</color>
-    <color name="red">#C4231A</color>
+    <color name="rust">#B5480F</color>
 </resources>

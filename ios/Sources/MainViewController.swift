@@ -8,7 +8,8 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
     private var wantMeter = false
     private var active = true
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    private var dark = true
+    override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -73,6 +74,11 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
         case "ready":
             let ink = UIColor(red: 17 / 255, green: 17 / 255, blue: 17 / 255, alpha: 1)
             view.backgroundColor = ink; web.backgroundColor = ink
+        case "theme":
+            dark = m["dark"] as? Bool ?? true
+            let back = dark ? UIColor(red: 22 / 255, green: 22 / 255, blue: 22 / 255, alpha: 1) : UIColor.white
+            view.backgroundColor = back; web.backgroundColor = back
+            setNeedsStatusBarAppearanceUpdate()
         case "spot": meter.setSpot(x: m["x"] as? Double ?? -1, y: m["y"] as? Double ?? -1)
         case "share": share(m["data"] as? String ?? "")
         default: break
