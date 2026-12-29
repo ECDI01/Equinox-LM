@@ -77,4 +77,14 @@ class MeterTest {
         assertEquals("true", js("EquinoxNative.back()"))
         waitFor("/Canon EF 35mm/.test(document.querySelector('[data-part=lenses]').innerText)")
     }
+
+    /** A timed test runs its clock, and ending it saves no time. */
+    @Test fun timedTestRunsAndEnds() {
+        waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
+        js("document.querySelector('[data-tab=practice]').click()")
+        js("document.getElementById('starttest').click()")
+        waitFor("parseFloat(document.querySelector('#shoot .clock').textContent)>0.5")
+        assertEquals("true", js("EquinoxNative.back()"))
+        waitFor("document.getElementById('starttest')&&!document.getElementById('bests')")
+    }
 }

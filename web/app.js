@@ -5,12 +5,13 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(S.draft&&!S.draft.status)S.draft.status='new';
 if(!SCENES[S.scene]){S.scene='park'}
 if(Native.on){S.hold=S.spot=S.manual=null;if(S.page!=='form')S.page=null}
 let photo=null,picked=null;           // a real photo lasts only while the page is open
+let test=null;                        // a running or just finished test: {id,t0,ms,old,tries}
 let target=null,cmp={a:null,b:null,w:50},viewing=null;
 // live camera: ev from the camera, inc from the front light sensor
 const cam={on:Native.on,ev:null,inc:null,error:null,src:'',spot:null,mode:'ref',r:4/3,at:0,hasLight:false};
@@ -105,16 +106,16 @@ learn:{
   const i=LESSONS.indexOf(l);p.next=S.done[l.id]&&LESSONS[i+1]?`<button class="big" data-lesson="${LESSONS[i+1].id}" id="next">Next: ${LESSONS[i+1].title}</button>`:'';return p}},
 
 practice:{
- shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad"><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan,focal:t.start.f})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}</small></span></button></li>`).join('')}</ul></div>`;
+ shell(){if(!S.task)return head('Practice','Set the camera yourself and see the photo you would get.')+`<div class="pad">${testCard()}<h3 class="grp">Practise without a clock</h3><ul class="list">${TASKS.map(t=>`<li><button data-task="${t.id}"><span class="th">${pic(taskScene(t),t.start,{tripod:t.tripod||t.pan,pan:t.pan,focal:t.start.f})}</span><span><b>${t.title}</b><small>${S.tasks[t.id]?'Solved':'Not solved yet'}${S.best[t.id]?`, best ${secsT(S.best[t.id])}`:''}</small></span></button></li>`).join('')}</ul></div>`;
   const t=TASKS.find(t=>t.id===S.task),x=S.try;
-  return `<div class="fit prac${x.l||x.k?' lensed':''}${x.k?' lamps':''}${x.k&&S.checked?' tight':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">All shots</button></div><p class="brief">${t.brief}</p></div>
+  return `<div class="fit prac${x.l||x.k?' lensed':''}${x.k?' lamps':''}${x.k&&S.checked?' tight':''}"><div class="vf"><div class="img" data-part="vf" style="cursor:default"></div></div>${S.checked?'<div class="pad" data-part="res" tabindex="0"></div>':`<div class="pad"><div><div class="row"><h3>${t.title}</h3><button class="link" data-act="tasks">${test?'End test':'All shots'}</button></div><p class="brief">${t.brief}</p></div>
   <div class="scale" data-part="scale" role="img" aria-label="${x.k?'Flash meter':'Your camera’s meter'}"></div>
   ${x.l?`<div class="kit" role="group" aria-label="Lens">${Object.entries(KIT).map(([k,l])=>`<button id="kit-${k}" data-kit="${k}" aria-pressed="${x.l===k}"><b>${l.name}</b><small>${l.f1===l.f2?l.f1:l.f1+'–'+l.f2} mm</small></button>`).join('')}</div>
   <div class="slide"${KIT[x.l].f1===KIT[x.l].f2?' style="visibility:hidden"':''}><label for="try-f">Zoom</label><input type="range" id="try-f" min="70" max="300" step="5" value="${x.f}"><b class="num" data-part="vmm"></b></div>`:''}
   ${x.k?`<p class="say" data-part="say" aria-live="polite"></p><div class="kit" role="group" aria-label="Light">${t.lights.map(k=>`<button id="light-${k}" data-light="${k}" aria-pressed="${x.k===k}"><b>${LIGHTS[k][0]}</b><small>${LIGHTS[k][1]}</small></button>`).join('')}</div>
   <div class="slide"><label for="try-p">Power</label><input type="range" id="try-p" min="-21" max="0" step="3" value="${x.p}"><b class="num" data-part="vp"></b></div>`:''}
   ${[['a','Aperture',x.l?kitMin(x):t.a0??9,27],['t','Shutter',T0,39],['s','ISO',0,24]].map(([k,n,lo,hi])=>`<div class="slide"><label for="try-${k}">${n}</label><input type="range" id="try-${k}" min="${lo}" max="${hi}" value="${x[k]}"><b class="num" data-part="v${k}"></b></div>`).join('')}
-  <button class="big red" id="shoot" data-act="shoot">Take the photo</button></div>`}</div>`},
+  <button class="big red" id="shoot" data-act="shoot">Take the photo${test?`<span class="clock num" aria-hidden="true">${clockT()}</span>`:''}</button></div>`}</div>`},
  parts(){if(!S.task)return{};const t=TASKS.find(t=>t.id===S.task),s=taskScene(t),x=S.try,m=clamp(s.studio?-offBy(s,x):setEV(x)-s.ev,-3.4,3.4);
   return{vf:pic(s,x,{tripod:t.tripod||t.pan,pan:t.pan,focal:x.f}),vmm:x.f+' mm',vp:fP(x.p),say:s.studio?studioNote(s,x):'',va:fA(x.a),vt:s.studio&&x.t>SYNC?`<span class="bad">${fT(x.t)}</span>`:fT(x.t),vs:fS(x.s).slice(4),
   scale:Array.from({length:19},(_,i)=>`<i class="${i%3?'s':''}" style="left:${i/18*100}%"></i>`).join('')+[-3,-2,-1,0,1,2,3].map(n=>`<span style="left:${(n+3)/6*100}%">${n>0?'+'+n:String(n).replace('-','−')}</span>`).join('')+`<u style="left:${clamp((-m+3)/6*100,-2,102)}%"></u>`,
@@ -323,7 +324,7 @@ function judge(t,s,x){
  const err=offBy(s,x),okE=Math.abs(err)<=.5;
  const list=[[ 'Brightness is right',okE,`The photo is ${stops(Math.round(Math.abs(err)*3))} too ${err>0?'bright':'dark'}.${' '+(t.tip||s.tip||'Bring the red marker to 0.')}`],...t.want.map(([n,f,h])=>[n,f(x),typeof h==='function'?h(x):h])];
  const ok=list.every(l=>l[1]);
- return `<div><div class="row"><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3><button class="link" data-act="tasks">All shots</button></div><p class="num used">${fA(x.a)} &nbsp; ${fT(x.t)} &nbsp; ${fS(x.s)}${x.l?` &nbsp; ${x.f} mm`:''}${x.k?` &nbsp; ${LIGHTS[x.k][0]}, ${fP(x.p)}${x.p?'':' power'}`:''}</p></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<div class="two"><button class="ghost" data-act="answer">Show answer</button><button class="big" data-act="retry">Try again</button></div>'}`}
+ return `<div><div class="row"><h3 class="${ok?'good':''}">${ok?'You got the shot':'Not there yet'}</h3>${running()?`<span class="clock num" aria-hidden="true">${clockT()}</span>`:''}<button class="link" data-act="tasks">${running()?'End test':'All shots'}</button></div>${test&&ok?testResult():''}<p class="num used">${fA(x.a)} &nbsp; ${fT(x.t)} &nbsp; ${fS(x.s)}${x.l?` &nbsp; ${x.f} mm`:''}${x.k?` &nbsp; ${LIGHTS[x.k][0]}, ${fP(x.p)}${x.p?'':' power'}`:''}</p></div><ul class="checks">${list.map(([n,g,h])=>`<li><b class="${g?'good':'bad'}">${g?'✓':'✕'} ${n}</b>${g?'':h}</li>`).join('')}</ul>${test?(ok?`<div class="two"><button class="ghost" data-race="${test.id}">Race it again</button><button class="big red" data-act="starttest">Next test</button></div>`:'<button class="big" data-act="retry">Try again</button>'):ok?`<button class="big" data-act="nexttask">${TASKS.indexOf(t)<TASKS.length-1?'Next practice shot':'All practice shots'}</button>`:'<div class="two"><button class="ghost" data-act="answer">Show answer</button><button class="big" data-act="retry">Try again</button></div>'}`}
 const solved=(t,s,x)=>Math.abs(offBy(s,x))<=.5&&t.want.every(w=>w[1](x));
 
 // ---- drawing
@@ -344,7 +345,20 @@ function setLens(i,f){S.lens=i;const l=lens();S.focal=clamp(f??S.focal,l.f1,l.f2
 function setScene(k){photo=null;cam.on=false;S.scene=k;const s=SCENES[k];S.spot=S.hold=S.manual=null;S.light=0;S.move=s.move;S.dist=s.dist;S.tripod=k==='fall';S.comp=0;
  const w=l=>l.f1<=s.focal&&l.f2>=s.focal;let i=w(lens())?S.lens:S.lenses.findIndex(w);setLens(i<0?S.lens:i,s.focal)}
 function setLesson(id){cmp={a:null,b:null,w:50};S.lesson=id;S.demo={};S.answer=null}
-function setTask(id){S.task=id;S.try={...TASKS.find(t=>t.id===id).start};S.checked=false}
+// ---- timed tests: a random practice shot against the clock
+const secsT=ms=>ms<6e4?(Math.floor(ms/100)/10).toFixed(1)+' s':Math.floor(ms/6e4)+':'+(Math.floor(ms%6e4/100)/10).toFixed(1).padStart(4,'0');
+const clockT=()=>secsT(test.ms??Date.now()-test.t0),running=()=>test&&test.ms==null;
+setInterval(()=>{if(running())document.querySelectorAll('.clock').forEach(e=>e.textContent=clockT())},100);
+function startTest(id){
+ if(!id){const pool=TASKS.filter(t=>!S.recent.includes(t.id));id=pool[Math.floor(Math.random()*pool.length)].id}
+ S.recent=[...S.recent.filter(r=>r!==id),id].slice(-10);setTask(id);test={id,t0:Date.now(),ms:null,old:S.best[id]??null,tries:0};open('practice')}
+function finishTest(){test.ms=Math.max(1,Date.now()-test.t0);S.times=[...S.times,test.ms].slice(-10);if(test.old==null||test.ms<test.old)S.best[test.id]=test.ms}
+function testResult(){const d=test.old==null?null:test.old-test.ms;
+ return `<p class="time num">${secsT(test.ms)}</p><p class="pb${d==null||d>0?' good':''}">${d==null?'First time on this shot. Now beat it!':d>0?(g=>g?`New personal best, ${secsT(g)} faster.`:'New personal best, by a whisker!')(Math.floor(test.old/100)*100-Math.floor(test.ms/100)*100):`Your personal best is ${secsT(test.old)}.`}</p>`}
+function testCard(){const b=Object.entries(S.best).sort((x,y)=>x[1]-y[1]),n=S.times.length;
+ return `<section class="tcard"><h3>Test yourself</h3><p>Get a random shot right as fast as you can. The clock starts straight away.</p><button class="big red" id="starttest" data-act="starttest">Start a test</button>${b.length?`<dl><div><dt>Fastest</dt><dd class="num">${secsT(b[0][1])}</dd></div><div><dt>Average of last ${n}</dt><dd class="num">${secsT(S.times.reduce((x,y)=>x+y)/n)}</dd></div><div><dt>Shots timed</dt><dd class="num">${b.length} of ${TASKS.length}</dd></div></dl>
+ <details id="bests"><summary>Personal bests</summary><ol>${b.map(([id,ms])=>`<li><button data-race="${id}" aria-label="Race ${TASKS.find(t=>t.id===id).title} again"><span>${TASKS.find(t=>t.id===id).title}</span><b class="num">${secsT(ms)}</b></button></li>`).join('')}</ol><p class="mute">Tap a shot to race it again.</p></details>`:''}</section>`}
+function setTask(id){test=null;S.task=id;S.try={...TASKS.find(t=>t.id===id).start};S.checked=false}
 function sheet(){const r=result();picked=r;sheetLabel('Settings for your DSLR');
  $('sheet').innerHTML=`<h2 style="font-size:28px;margin-bottom:12px">Set these on your DSLR</h2>${[['Aperture',fA(r.a)],['Shutter',fT(r.t)],['ISO',fS(r.s).slice(4)]].map(([n,v])=>`<div class="val"><span>${n}</span><b class="num">${v}</b></div>`).join('')}
  <ol><li>Turn the mode dial to M.</li><li>Turn Auto ISO off.</li><li>Set the three values above.</li>${!S.tripod&&r.t<r.L.hand?'<li>Put the camera on a tripod. This shutter speed is too slow to hold by hand.</li>':''}${S.tripod||r.t<r.L.hand?'<li>Use the self-timer so pressing the button doesn’t shake the camera.</li>':''}<li>Take a test shot and check the histogram.</li></ol>
@@ -392,9 +406,9 @@ const acts={...orderActs,
  hold(){S.hold=S.hold!=null?null:live();paint()},auto(){S.manual=null;paint()},nospot(){S.spot=cam.spot=cam.ev=shownEV=null;Native.post('spot',{x:-1,y:-1});paint()},
  source:sourceSheet,photo(){if(!$('sheet').hidden)shut();$('photo').click()},sheet,close:shut,
  save(){const r=picked;S.saved.unshift({v:`${fA(r.a)}, ${fT(r.t)}, ${fS(r.s)}`,n:`${EFFECTS[S.effect].name}, ${cam.on?'live reading':photo?'your photo':sc().name}, ${new Date().toLocaleDateString()}`});S.saved=S.saved.slice(0,30);keep();shut();toast('Saved. Find it under My gear.')},
- lessons(){S.lesson=null;open('learn')},tasks(){S.task=null;open('practice')},
+ lessons(){S.lesson=null;open('learn')},tasks(){const r=running();test=null;S.task=null;open('practice');if(r)toast('Test ended. No time was saved.')},starttest(){startTest()},
  tryfx(){const l=LESSONS.find(l=>l.id===S.lesson);if(l.demo?.scene)setScene(l.demo.scene);S.effect=l.effect;S.manual=null;open('meter')},
- shoot(){S.checked=true;const t=TASKS.find(t=>t.id===S.task);if(solved(t,taskScene(t),S.try))S.tasks[t.id]=true;open('practice');$('main').querySelector('[data-part=res]').focus({preventScroll:true})},retry(){S.checked=false;open('practice')},
+ shoot(){S.checked=true;const t=TASKS.find(t=>t.id===S.task);if(solved(t,taskScene(t),S.try)){S.tasks[t.id]=true;if(running())finishTest()}open('practice');$('main').querySelector('[data-part=res]').focus({preventScroll:true})},retry(){S.checked=false;open('practice')},
  answer(){const t=TASKS.find(t=>t.id===S.task);S.try={...t.best};S.checked=false;open('practice');toast('One answer is set. Press Take the photo.')},
  nexttask(){const t=TASKS[TASKS.findIndex(t=>t.id===S.task)+1];if(t)setTask(t.id);else S.task=null;open('practice')},
  calon(){S.cal=Math.round((setEV(S.calIn)-rawEV())*3);S.manual=null;paint();toast('Correction applied to every reading.')},caloff(){S.cal=0;S.manual=null;paint()},
@@ -414,7 +428,7 @@ document.addEventListener('click',e=>{
    const m=$('vf').querySelector('svg').getScreenCTM(),v=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());S.spot={d:+z.dataset.ev,x:v.x,y:v.y};S.hold=S.manual=null;paint()}
   return}
  const d=b.dataset;
- if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;S.task=d.tab==='practice'?null:S.task;if(d.tab==='gear')S.page=null}open(d.tab)}
+ if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;if(d.tab==='practice'){S.task=null;test=null}if(d.tab==='gear')S.page=null}open(d.tab)}
  else if(d.go){if(!$('sheet').hidden)shut();go[d.go]()}
  else if(d.act)acts[d.act]();
  else if(d.cammode)useCamera(d.cammode)
@@ -433,6 +447,7 @@ document.addEventListener('click',e=>{
  else if(d.ans){S.answer=+d.ans;if(S.answer===LESSONS.find(l=>l.id===S.lesson).r)S.done[S.lesson]=true;paint()}
  else if(d.light){S.try.k=d.light;S.checked=false;open('practice');$('light-'+d.light).focus({preventScroll:true})}
  else if(d.kit){const x=S.try,l=KIT[d.kit];x.l=d.kit;x.f=l.f1;x.a=Math.max(x.a,kitMin(x));S.checked=false;open('practice');$('kit-'+d.kit).focus({preventScroll:true})}
+ else if(d.race)startTest(d.race)
  else if(d.task){setTask(d.task);open('practice')}
  else if(d.rm){const i=+d.rm,o=order(S.lenses[i].order);if(o)o.gone=true;dropLens(i);open('gear',false)}
  else if(d.ship)ship(d.ship,true)
