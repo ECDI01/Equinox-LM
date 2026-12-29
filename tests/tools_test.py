@@ -9,7 +9,7 @@ with sync_playwright() as p:
     txt = lambda s='#main': q.inner_text(s)
     wide = lambda: q.evaluate('main.scrollWidth-main.clientWidth')
     def tool(k): q.click('[data-tab=tools]'); (q.click('[data-act=alltools]') if q.locator('[data-act=alltools]').count() else None); q.click('#tool-' + k)
-    start(); q.click('[data-tab=tools]'); assert q.locator('[data-tool]').count() == 5; q.screenshot(path='/tmp/t0.png'); assert wide() <= 0
+    start(); q.click('[data-tab=tools]'); assert q.locator('[data-tool]').count() == 10; q.screenshot(path='/tmp/t0.png'); assert wide() <= 0
     # planner: Brisbane, checked against published almanac times
     tool('plan'); q.fill('#p-date', '2027-06-21'); q.dispatch_event('#p-date', 'change'); t = txt()
     assert 'Up 6:3' in t and 'Down 5:0' in t, t[:600]; assert wide() <= 0; q.screenshot(path='/tmp/t1.png'); print(txt('[data-part=light]')); print(txt('[data-part=moon]')); print(txt('[data-part=core]'))

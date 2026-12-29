@@ -108,15 +108,18 @@ function packParts(){const P=S.pack,L=packList(),n=L.filter(i=>P.on[i[0]]).lengt
  packs:L.map(([k,name,group],i)=>`${group!==g?(g=group,`<h3 class="grp">${group}</h3>`):''}<div class="saved"><label class="tog"><input type="checkbox" id="pk${i}" data-pack="${esc(k)}"${P.on[k]?' checked':''}>${esc(name)}</label>${P.edit?`<button class="link" id="px${i}" data-unpack="${esc(k)}" aria-label="Remove ${esc(name)}">Remove</button>`:''}</div>`).join('')}}
 
 // ---- the tab
-const LIST=[['plan','Sun, moon and Milky Way','Golden hour, moonrise and dark skies for any date'],['pack','Shoot checklist','Pack from your own gear'],['dof','Depth of field','How much will be sharp, and where to focus'],['nd','Long exposure','New shutter speed with an ND filter, and a countdown'],['crop','Crop sensor calculator','What a lens looks like on your camera']];
-const SHELL={plan:planShell,dof:dofShell,nd:ndShell,pack:packShell,crop:calcShell},PARTS={plan:planParts,dof:dofParts,nd:ndParts,pack:packParts,crop:calcParts};
-const copy=async t=>{let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;$('main').append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}toast(ok?'Plan copied. Paste it into a message or notes.':'This phone didn’t allow copying.')};
+const copy=async(t,what='Plan')=>{let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;$('main').append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}toast(ok?what+' copied. Paste it into a message or notes.':'This phone didn’t allow copying.')};
+const runFor=(sec,name,from='nd')=>{try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}S.ndRun={start:Date.now()+(S.nd.wait?5e3:0),ms:Math.round(sec*1e3),name,from,rang:false};awake(true);go('nd')};
+const more=MoreTools(S,{$,esc,opts,page,row,go,paint,toast,copy,tell,SENSORS,num,runFor});
+const LIST={plan:['Sun, moon and Milky Way','Golden hour, moonrise and dark skies'],pack:['Shoot checklist','Pack from your own gear'],dof:['Depth of field','How much will be sharp, and where to focus'],nd:['Long exposure','New shutter speed with an ND filter, and a countdown'],crop:['Crop sensor calculator','What a lens looks like on your camera'],...more.LIST};
+const GROUPS2=[['Plan a shoot',['plan','pack','lapse']],['Work out the settings',['dof','nd','star','flash']],['Lenses',['fov','crop']],['Film',['film']]];
+const SHELL={plan:planShell,dof:dofShell,nd:ndShell,pack:packShell,crop:calcShell,...more.SHELL},PARTS={plan:planParts,dof:dofParts,nd:ndParts,pack:packParts,crop:calcParts,...more.PARTS};
 return{
- view:{shell:()=>SHELL[S.tool]?.()??head('Tools','Plan a shoot and work out the numbers. Everything here works without internet.')+`<div class="pad"><ul class="tools">${LIST.map(([k,n,d])=>`<li><button class="ghost next" id="tool-${k}" data-tool="${k}"><span>${n}<small>${k==='nd'&&S.ndRun?'Countdown running':d}</small></span></button></li>`).join('')}</ul></div>`,parts:()=>PARTS[S.tool]?.()??{}},
+ view:{shell:()=>SHELL[S.tool]?.()??head('Tools','Plan a shoot and work out the numbers. Everything here works without internet.')+`<div class="pad">${GROUPS2.map(([g,ks])=>`<div class="tgrp"><h3>${g}</h3><ul class="tools">${ks.map(k=>[k,...LIST[k]]).map(([k,n,d])=>`<li><button class="ghost next" id="tool-${k}" data-tool="${k}"><span>${n}<small>${k==='nd'&&S.ndRun?'Countdown running':d}</small></span></button></li>`).join('')}</ul></div>`).join('')}</div>`,parts:()=>PARTS[S.tool]?.()??{}},
  openCalc(top){go('crop',top)},
- back(){if(!S.tool)return false;S.tool=null;open('tools');return true},
+ back(){if(!S.tool)return false;if(more.back())return true;S.tool=null;open('tools');return true},
   located,failed,
- acts:{alltools(){go(null)},calc(){go('crop')},
+ acts:{...more.acts,alltools(){go(null)},calc(){go('crop')},
   locate(){toast('Finding your location…');if(Native.on)Native.post('locate');else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(g=>located(g.coords.latitude,g.coords.longitude),e=>failed(e.code===1?'denied':'none'),{timeout:15e3,maximumAge:6e5});else toast('This browser can’t share a location. Choose a town.')},
   dayless(){S.plan.date=Zone.shift(date(),-1);go('plan',false);$('dayless').focus({preventScroll:true})},daymore(){S.plan.date=Zone.shift(date(),1);go('plan',false);$('daymore').focus({preventScroll:true})},
   copyplan(){copy(planText())},
@@ -124,14 +127,15 @@ return{
    const p=typed?{lat,lon,tz:Zone.here}:{...place()},q={name:$('p-name').value.trim()||(typed?`${lat}, ${lon}`:p.name),lat:p.lat,lon:p.lon,tz:p.tz,note:$('p-note').value.trim()},i=S.places.findIndex(o=>same(o,q));if(i<0)S.places.push(q);else S.places[i]=q;S.plan.place=q;go('plan',false);toast('Place saved.')},
   hyper(){const f=num(S.dof.f),H=dofAt(f,S.dof.a,1,+S.dof.k).H;S.dof.d=Math.min(60,Math.ceil(Math.log10(H/.3)*48)/2);$('d-d').value=S.dof.d;paint()},
   ndmeter(){S.nd.t=meterNow();go('nd',false);toast(`Set to ${fT(S.nd.t)} from the Meter screen.`)},
-  ndstart(){try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}S.ndRun={start:Date.now()+(S.nd.wait?5e3:0),ms:Math.round(ndSec()*1e3),name:ndName2(),rang:false};awake(true);go('nd')},
-  ndstop(){S.ndRun=null;awake(false);go('nd')},
+  ndstart(){runFor(ndSec(),ndName2())},
+  ndstop(){const to=S.ndRun?.from||'nd';S.ndRun=null;awake(false);go(to)},
   packadd(){const n=$('k-new').value.trim();if(!n){toast('Type the item first.');return}S.pack.extra.push({id:Date.now().toString(36),name:n});go('pack',false);$('k-new').focus()},
   packclear(){S.pack.on={};go('pack');toast('All ticks cleared.')},packedit(){S.pack.edit=!S.pack.edit;go('pack',false)},packback(){S.pack.hide=[];go('pack',false)}},
  click(d){
+  if(more.click(d))return true;
   if(d.tool)go(d.tool);else if(d.useplace){S.plan.place=S.places[d.useplace];go('plan')}else if(d.delplace){S.places.splice(d.delplace,1);go('plan',false);toast('Place deleted.')}
   else if(d.unpack){const k=d.unpack;if(k.startsWith('x:'))S.pack.extra=S.pack.extra.filter(e=>'x:'+e.id!==k);else S.pack.hide.push(k);delete S.pack.on[k];go('pack',false)}else return false;return true},
- input(t){const v=t.value;if(t.id==='p-min')S.plan.min=+v;else if(t.id==='d-a')S.dof.a=+v;else if(t.id==='d-d')S.dof.d=+v;else if(t.id==='d-f')S.dof.f=v.trim();else return false;paint();return true},
+ input(t){if(more.input(t))return true;const v=t.value;if(t.id==='p-min')S.plan.min=+v;else if(t.id==='d-a')S.dof.a=+v;else if(t.id==='d-d')S.dof.d=+v;else if(t.id==='d-f')S.dof.f=v.trim();else return false;paint();return true},
  change(t){const v=t.value;
   if(t.id==='p-place'){if(v!=='now')setPlace(v[0]==='m'?S.places[+v.slice(1)]:cityOf(CITIES[+v.slice(1)]))}
   else if(t.id==='p-date'){S.plan.date=/^\d{4}-\d\d-\d\d$/.test(v)&&v>='1950'&&v<'2100'?v:null;go('plan',false)}

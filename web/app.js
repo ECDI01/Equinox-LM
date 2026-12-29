@@ -5,7 +5,7 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,tool:null,plan:{},places:[],dof:{k:'1',f:'24',a:18,d:24},nd:{t:18,a:10,b:0,wait:true},ndRun:null,pack:{kind:'any',on:{},extra:[],hide:[]},cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,tool:null,plan:{},places:[],dof:{k:'1',f:'24',a:18,d:24},nd:{t:18,a:10,b:0,wait:true},ndRun:null,pack:{kind:'any',on:{},extra:[],hide:[]},star:{k:'1',mp:'24',f:'24',dec:'0',a:9},lapse:{way:'gap',min:'30',v:'10',gap:'5',fps:'25',mb:'25'},fl:{gn:'40',iso:'100',p:'4',mod:'0',d:20},fov:{k:'1',f:'50',d:28,tall:'wide'},film:{tab:'log',roll:null,kind:'hp5',t:'10'},rolls:[],cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(S.draft&&!S.draft.status)S.draft.status='new';
 if(!SCENES[S.scene]){S.scene='park'}
@@ -267,7 +267,7 @@ const slotsOf=(id,by)=>by==='phone'&&SHOOTS[id].ps||SHOOTS[id].s;
 const nameOf=p=>slotsOf(p.lesson,p.by)[p.slot]||'Photo';
 const img=(p,alt)=>`<img src="${Photos.url(p)}" alt="${alt}">`;
 const mine=(id,by)=>Photos.list.filter(p=>p.lesson===id&&(!by||p.by===by));
-const PLAN=['plan','Plan it: sun, moon and Milky Way'],DOF=['dof','Open the depth of field tool'],LINK={golden:PLAN,milkyway:PLAN,stars:PLAN,depth:DOF,landscapes:DOF,nd:['nd','Open the long exposure tool']};
+const PLAN=['plan','Plan it: sun, moon and Milky Way'],DOF=['dof','Open the depth of field tool'],LINK={golden:PLAN,milkyway:PLAN,stars:['star','Work out the shutter speed for stars'],lenses:['fov','See what each lens fits in the frame'],power:['flash','Open the flash calculator'],flash:['flash','Open the flash calculator'],depth:DOF,landscapes:DOF,nd:['nd','Open the long exposure tool']};
 function shootParts(l){
  const t=SHOOTS[l.id],by=S.cam,ph=mine(l.id,by),slots=slotsOf(l.id,by);
  const pickers=i=>by==='phone'?`<button class="ghost" id="tk${i}" data-shot="cam,${i}">Take photo</button><button class="link" id="ch${i}" data-shot="lib,${i}">Choose</button>`:`<button class="ghost" id="ch${i}" data-shot="lib,${i}">Add photo</button>`;

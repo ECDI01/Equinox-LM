@@ -116,4 +116,19 @@ class MeterTest {
         SystemClock.sleep(500)
         assertEquals(0, app.activity.window.attributes.flags and on)
     }
+
+    /** A film roll keeps its shots, and Back returns to the list of rolls. */
+    @Test fun filmLogWorks() {
+        waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
+        js("document.querySelector('[data-tab=tools]').click()")
+        js("document.getElementById('tool-film').click()")
+        js("document.getElementById('r-name').value='HP5 Plus';document.getElementById('newroll').click()")
+        js("document.getElementById('addshot').click()")
+        waitFor("/1 of 36 shots/.test(document.getElementById('main').innerText)")
+        assertEquals("true", js("EquinoxNative.back()"))
+        waitFor("document.querySelector('[data-roll]')")
+        js("document.querySelector('[data-act=alltools]').click()")
+        js("document.getElementById('tool-fov').click()")
+        waitFor("document.querySelector('svg.fov').getBoundingClientRect().height>100")
+    }
 }
