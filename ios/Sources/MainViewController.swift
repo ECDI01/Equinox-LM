@@ -1,12 +1,16 @@
 import AVFoundation
+import CoreLocation
 import UIKit
 import WebKit
 
-final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
+final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, CLLocationManagerDelegate {
     private(set) var web: WKWebView!
     private var meter: CameraMeter!
     private var wantMeter = false
     private var active = true
+    private var awake = false          // the long exposure countdown keeps the screen on
+    private let places = CLLocationManager()
+    private var locating = false
 
     private var dark = true
     override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
@@ -46,7 +50,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
 
     private func update(ask: Bool) {
         let on = wantMeter && active
-        UIApplication.shared.isIdleTimerDisabled = on
+        UIApplication.shared.isIdleTimerDisabled = on || (awake && active)
         guard on else { meter.stop(); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: meter.start()
@@ -79,10 +83,31 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
             let back = dark ? UIColor(red: 22 / 255, green: 22 / 255, blue: 22 / 255, alpha: 1) : UIColor.white
             view.backgroundColor = back; web.backgroundColor = back
             setNeedsStatusBarAppearanceUpdate()
+        case "awake": awake = m["on"] as? Bool ?? false; update(ask: false)
+        case "locate": locating = true; places.delegate = self; findPlace()
         case "spot": meter.setSpot(x: m["x"] as? Double ?? -1, y: m["y"] as? Double ?? -1)
         case "share": share(m["data"] as? String ?? "")
         default: break
         }
+    }
+
+    // Rough location for the planner, only when the button is pressed. It never leaves the phone.
+    private func findPlace() {
+        guard locating else { return }
+        switch places.authorizationStatus {
+        case .notDetermined: places.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways: places.desiredAccuracy = kCLLocationAccuracyKilometer; places.requestLocation()
+        default: locating = false; toWeb(["type": "location", "reason": "denied"])
+        }
+    }
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) { if m.authorizationStatus != .notDetermined { findPlace() } }
+    func locationManager(_ m: CLLocationManager, didUpdateLocations found: [CLLocation]) {
+        guard locating, let c = found.last?.coordinate else { return }
+        locating = false; toWeb(["type": "location", "lat": c.latitude, "lon": c.longitude])
+    }
+    func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
+        guard locating else { return }
+        locating = false; toWeb(["type": "location", "reason": "none"])
     }
 
     private func share(_ base64: String) {

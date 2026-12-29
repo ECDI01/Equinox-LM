@@ -5,11 +5,11 @@ const BODIES={ff:{name:'Full-frame DSLR',crop:1},n:{name:'APS-C DSLR (1.5× crop
 const S={tab:'meter',scene:'park',light:0,hold:null,spot:null,effect:'blur',manual:null,comp:0,tripod:false,move:'still',focal:85,dist:2,lens:1,
  body:'ff',sMin:0,sMax:24,tMax:39,cal:0,calIn:{a:18,t:21,s:0},
  lenses:[{name:'50 mm f/1.8',f1:50,f2:50,n1:1.8,n2:1.8},{name:'85 mm f/1.8',f1:85,f2:85,n1:1.8,n2:1.8},{name:'24–70 mm f/2.8',f1:24,f2:70,n1:2.8,n2:2.8},{name:'70–200 mm f/2.8, stabilised',f1:70,f2:200,n1:2.8,n2:2.8,is:true},{name:'18–55 mm f/3.5–5.6, stabilised',f1:18,f2:55,n1:3.5,n2:5.6,is:true}],
- orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
+ orders:[],draft:null,page:null,saved:[],done:{},shot:{},tasks:{},best:{},times:[],recent:[],theme:null,calc:null,tool:null,plan:{},places:[],dof:{k:'1',f:'24',a:18,d:24},nd:{t:18,a:10,b:0,wait:true},ndRun:null,pack:{kind:'any',on:{},extra:[],hide:[]},cam:'dslr',cmpMode:'slide',lesson:null,demo:{},answer:null,task:null,try:null,checked:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 if(S.draft&&!S.draft.status)S.draft.status='new';
 if(!SCENES[S.scene]){S.scene='park'}
-if(Native.on){S.hold=S.spot=S.manual=null;if(S.page!=='form')S.page=null}
+if(Native.on){S.hold=S.spot=S.manual=null;if(S.page!=='form')S.page=null;S.tool=S.ndRun?'nd':null}
 let photo=null,picked=null;           // a real photo lasts only while the page is open
 let test=null;                        // a running or just finished test: {id,t0,ms,old,tries}
 let target=null,cmp={a:null,b:null,w:50},viewing=null;
@@ -141,7 +141,7 @@ gear:{
  <div class="three"><label>Aperture<select id="cal-a">${opts(AP.slice(0,28).map((_,i)=>[i,fA(i)]),S.calIn.a)}</select></label><label>Shutter<select id="cal-t">${opts(SH.map((n,i)=>[i+T0,n]),S.calIn.t)}</select></label><label>ISO<select id="cal-s">${opts(IS.map((n,i)=>[i+S0,n.toLocaleString('en-US')]),S.calIn.s)}</select></label></div>
  <div data-part="cal"></div>
  <div class="sec"><h3>Saved settings</h3></div><div data-part="saved"></div></div>`,
- parts(){if(S.page==='form'&&S.draft)return{rcpt:thumbs(S.draft.id)||'<p class="mute" style="grid-column:1/-1">None yet. A photo or a screenshot of the email works.</p>'};if(S.page==='crop')return calcParts();if(gearPage())return{};const raw=rawEV(),off=Math.round((setEV(S.calIn)-raw)*3),big=Math.abs(off)>9;
+ parts(){if(S.page==='form'&&S.draft)return{rcpt:thumbs(S.draft.id)||'<p class="mute" style="grid-column:1/-1">None yet. A photo or a screenshot of the email works.</p>'};if(gearPage())return{};const raw=rawEV(),off=Math.round((setEV(S.calIn)-raw)*3),big=Math.abs(off)>9;
   return{lenses:S.lenses.map((l,i)=>`<div class="saved"><span>${esc(l.name)}</span>${order(l.order)?`<button class="link" data-order="${l.order}" aria-label="Purchase details for ${esc(l.name)}">Details</button>`:''}${S.lenses.length>1?`<button class="link" id="rm${i}" data-rm="${i}" aria-label="Remove ${esc(l.name)}">Remove</button>`:''}</div>`).join(''),
   cal:`<p>The phone reads EV ${raw.toFixed(1)} and your DSLR reads EV ${setEV(S.calIn).toFixed(1)}. ${big?'<span class="bad">That is more than 3 stops apart, so check that both point at the same thing.</span>':`The difference is <b>${signed(off)}</b>.`}</p><p class="mute">${S.cal?`Correction in use: ${signed(S.cal)}.`:'No correction in use.'}</p><button class="ghost" id="calon" data-act="calon"${big?' disabled':''}>Use this correction</button>${S.cal?'<button class="link" id="caloff" data-act="caloff">Remove correction</button>':''}`,
   saved:S.saved.length?S.saved.map((s,i)=>`<div class="saved"><span><b class="num">${esc(s.v)}</b><br><small class="mute">${esc(s.n)}</small></span><button class="link" id="ds${i}" data-ds="${i}">Delete</button></div>`).join(''):'<p class="mute">Settings you save from the Meter screen appear here.</p>'}}}
@@ -161,7 +161,7 @@ const kindOf=f=>f<24?'Very wide':f<35?'Wide':f<=60?'Standard, close to how we se
 const angle=f=>Math.round(2*Math.atan(18/f)*180/Math.PI)+'°';
 const cropPic=k=>{const w=400/k,h=300/k,x=200-w/2,y=150-h/2,s=SCENES.street;return `<svg viewBox="0 0 400 300" role="img" aria-label="The bright frame is the part of the picture a ${k}× sensor records">${s.bg}${s.sub}<path fill-rule="evenodd" d="M0 0h400v300H0zM${x} ${y}v${h}h${w}v${-h}z" fill="#000" opacity=".68"/><rect x="${x+1.5}" y="${y+1.5}" width="${w-3}" height="${h-3}" fill="none" stroke="#fff" stroke-width="3"/></svg>`};
 function calcShell(){const c=calc(),have=c.way==='have';
- return `<div class="pad calc"><button class="link" data-act="orderup">My gear</button><h2 style="font-size:32px;margin:0">Crop sensor calculator</h2>
+ return `<div class="pad calc"><button class="link" data-act="alltools">All tools</button><h2 style="font-size:32px;margin:0">Crop sensor calculator</h2>
  <div class="seg" role="group" aria-label="What to work out">${[['have','I have a lens'],['want','I want a view']].map(([k,n])=>`<button id="cw-${k}" data-calcway="${k}" aria-pressed="${c.way===k}">${n}</button>`).join('')}</div>
  <label>Your camera’s sensor<select id="c-k">${opts(SENSORS,c.k)}</select></label>
  <div class="${have?'three':'two'}"><label>${have?'Lens, mm':'Full-frame mm'}<input type="text" inputmode="decimal" id="c-f1" value="${esc(c.f1)}"></label><label>Zoom to<input type="text" inputmode="decimal" id="c-f2" value="${esc(c.f2)}" placeholder="None"></label>${have?`<label>f-number<input type="text" inputmode="decimal" id="c-n" value="${esc(c.n)}" placeholder="Any"></label>`:''}</div>
@@ -230,7 +230,7 @@ function orderForm(){const d=S.draft,old=order(d.id),v=k=>esc(d[k]??''),num=(k,n
  ${ORDER.map(([k,n,t,p])=>`<label>${n}${t==='area'?`<textarea id="o-${k}" rows="3" placeholder="${p}">${v(k)}</textarea>`:`<input type="${t}" id="o-${k}" value="${v(k)}" placeholder="${p}"${k==='price'?' inputmode="decimal"':''} autocomplete="off">`}</label>`).join('')}
  <div><p class="fld">Photos of the receipt</p><div class="gal rc" data-part="rcpt"></div><div class="two" style="margin-top:8px"><button class="ghost" id="rc-cam" data-rcpt="cam">Take photo</button><button class="ghost" id="rc-lib" data-rcpt="lib">Choose</button></div></div>
  <button class="big red" id="saveorder" data-act="saveorder">Save order</button><button class="ghost" id="cancelorder" data-act="cancelorder">Cancel</button></div>`}
-const gearPage=()=>S.page==='crop'?calcShell():S.page==='form'&&S.draft?orderForm():S.page==='list'?ordersShell():order(S.page)?orderShell(order(S.page)):null;
+const gearPage=()=>S.page==='form'&&S.draft?orderForm():S.page==='list'?ordersShell():order(S.page)?orderShell(order(S.page)):null;
 const goGear=(p,top=true)=>{S.page=p;open('gear',top)};
 const ship=(id,on)=>{const o=order(id);o.status=on?'way':'new';if(on)o.shipped=o.shipped||today();else o.shipped='';o.arrived='';syncGear(o);goGear(S.page,false);
  toast(!on?'Moved back to Ordered.':o.track?'Marked as on the way.':'Marked as on the way. Tap the order, then Edit, to add a tracking number.')};
@@ -244,7 +244,7 @@ async function addReceipts(files,id){let ok=0;for(const f of files)try{await Pho
 const orderText=o=>[o.name,...ORDER.filter(([k])=>o[k]).map(([k,n])=>`${n}: ${shown(o,k)}`)].join('\n');
 let sureDel=null;
 const orderActs={
- orders(){goGear('list')},orderup(){goGear(S.page==='list'||S.page==='crop'?null:'list')},calc(){goGear('crop')},
+ orders(){goGear('list')},orderup(){goGear(S.page==='list'?null:'list')},
  neworder(){if(!S.draft||order(S.draft.id))S.draft={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:'lens',status:'new',ordered:today()};goGear('form')},
  editorder(){S.draft={...order(S.page)};goGear('form')},
  async cancelorder(){const d=S.draft,old=order(d.id);S.draft=null;goGear(old?d.id:'list');if(!old)for(const p of rcpts(d.id))await Photos.remove(p.id)},
@@ -267,6 +267,7 @@ const slotsOf=(id,by)=>by==='phone'&&SHOOTS[id].ps||SHOOTS[id].s;
 const nameOf=p=>slotsOf(p.lesson,p.by)[p.slot]||'Photo';
 const img=(p,alt)=>`<img src="${Photos.url(p)}" alt="${alt}">`;
 const mine=(id,by)=>Photos.list.filter(p=>p.lesson===id&&(!by||p.by===by));
+const PLAN=['plan','Plan it: sun, moon and Milky Way'],DOF=['dof','Open the depth of field tool'],LINK={golden:PLAN,milkyway:PLAN,stars:PLAN,depth:DOF,landscapes:DOF,nd:['nd','Open the long exposure tool']};
 function shootParts(l){
  const t=SHOOTS[l.id],by=S.cam,ph=mine(l.id,by),slots=slotsOf(l.id,by);
  const pickers=i=>by==='phone'?`<button class="ghost" id="tk${i}" data-shot="cam,${i}">Take photo</button><button class="link" id="ch${i}" data-shot="lib,${i}">Choose</button>`:`<button class="ghost" id="ch${i}" data-shot="lib,${i}">Add photo</button>`;
@@ -274,7 +275,7 @@ function shootParts(l){
  task:by==='phone'?t.p:l.shoot+' Then copy the photos to this device and add them here.',
  slots:slots.map((n,i)=>{const all=ph.filter(p=>p.slot===i),p=all.at(-1);
   return `<div class="slot">${p?`<button class="th" id="vw${i}" data-view="${p.id}" aria-label="Open ${n}">${img(p,n)}</button>`:'<span class="th none"></span>'}<div><b>${n}</b><small>${p?(p.ex?expo(p.ex):'Added '+day(p))+(all.length>1?`, try ${all.length}`:''):'No photo yet'}</small></div><div class="btns">${pickers(i)}</div></div>`}).join('')+(Photos.temp?'<p class="mute">This browser is blocking storage, so photos last only until you close the page.</p>':''),
- meterlink:l.id==='crop'?'<button class="ghost" id="opencalc" data-act="calc">Open the crop sensor calculator</button>':l.try?`<button class="ghost" id="tryit" data-task="${l.try}">Practise: ${TASKS.find(t=>t.id===l.try).title}</button>`:by==='dslr'?'<button class="ghost" id="tryfx" data-act="tryfx">Open the meter for this</button>':'',
+ meterlink:(l.id==='crop'?'<button class="ghost" id="opencalc" data-act="calc">Open the crop sensor calculator</button>':l.try?`<button class="ghost" id="tryit" data-task="${l.try}">Practise: ${TASKS.find(t=>t.id===l.try).title}</button>`:by==='dslr'?'<button class="ghost" id="tryfx" data-act="tryfx">Open the meter for this</button>':'')+(LINK[l.id]?`<button class="ghost" id="totool" data-tool="${LINK[l.id][0]}">${LINK[l.id][1]}</button>`:''),
  cmp:compareBox(ph,l)}}
 function compareBox(ph,l){
  if(ph.length<2){
@@ -412,6 +413,7 @@ const sheetLabel=t=>$('sheet').setAttribute('aria-label',t);
 
 const SPOT='<button class="link" id="nospot" data-act="nospot" aria-label="Spot reading. Measure the whole scene">Spot ✕</button>';
 const camView=()=>cam.error?`<div class="camoff"><p>${{denied:'Equinox LM needs the camera to measure light. Pictures from the meter are not saved.',none:'No back camera was found on this phone.',busy:'Another app is using the camera. Close it and try again.',values:'This phone does not share its camera exposure, so the camera can’t be used as a meter.'}[cam.error]||'The camera stopped.'}</p>${cam.error==='none'||cam.error==='values'?'':`<button class="ghost" data-act="camretry">${cam.error==='denied'?'Allow camera':'Try again'}</button>`}</div>`:`<div class="cam"><div class="fill" style="--r:${cam.r}"><img id="camimg" alt="Live camera view"${cam.src?` src="${cam.src}"`:''}>${cam.spot&&cam.mode==='ref'?`<i class="ring" style="left:${cam.spot[0]*100}%;top:${cam.spot[1]*100}%"></i>`:''}</div></div>`;
+const tools=Tools(S,{$,esc,opts,head,open,paint,toast,calcShell,calcParts,SENSORS,meterNow:()=>result().t});views.tools=tools.view;
 const camHint=()=>(cam.mode==='inc'?'Hold the phone at your subject, with its screen facing the DSLR':cam.error?'':'Tap the picture to measure one spot, such as a face. Tap Spot ✕ to measure the whole scene again.');
 let meterOn=false,camOK=false;
 try{camOK=localStorage.getItem(KEY+'-camera')==='1'}catch{}
@@ -430,7 +432,8 @@ Native.handlers.camerror=m=>{cam.error=m.reason;tick(true)};
 Native.handlers.toast=m=>toast(m.text);
 Native.handlers.back=()=>{if(!$('sheet').hidden){shut();return true}
  if(S.tab==='learn'&&S.lesson){acts.lessons();return true}if(S.tab==='practice'&&S.task){acts.tasks();return true}
- if(S.tab==='gear'&&gearPage()){goGear(S.page==='form'?(order(S.draft.id)?S.draft.id:'list'):S.page==='list'||S.page==='crop'?null:'list');return true}
+ if(S.tab==='gear'&&gearPage()){goGear(S.page==='form'?(order(S.draft.id)?S.draft.id:'list'):S.page==='list'?null:'list');return true}
+ if(S.tab==='tools'&&tools.back())return true;
  if(S.tab!=='meter'){open('meter');return true}return false};
 // numbers change at most four times a second, and only when the light really changed
 let shownEV=null;
@@ -438,7 +441,8 @@ function tick(force){const now=performance.now(),e=camEV();
  if(S.tab!=='meter'||!cam.on)return;
  if(!force&&shownEV!=null&&(now-cam.at<250||(e!=null&&Math.abs(e-shownEV)<.08)))return;
  cam.at=now;shownEV=e;paint()}
-const acts={...orderActs,
+Native.handlers.location=m=>{if(m.lat==null)tools.failed(m.reason);else tools.located(m.lat,m.lon)};
+const acts={...orderActs,...tools.acts,
  camera(){useCamera()},about(){$('main').scrollTop=$('shot').offsetTop-$('main').querySelector('.mini').offsetHeight},
  camretry(){cam.error=null;paint();Native.post('meter',{on:true,ask:true})},
  sharecard(){sendCard('share')},
@@ -470,9 +474,10 @@ document.addEventListener('click',e=>{
    const m=$('vf').querySelector('svg').getScreenCTM(),v=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());S.spot={d:+z.dataset.ev,x:v.x,y:v.y};S.hold=S.manual=null;paint()}
   return}
  const d=b.dataset;
- if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;if(d.tab==='practice'){S.task=null;test=null}if(d.tab==='gear')S.page=null}open(d.tab)}
+ if(d.tab){if(!$('sheet').hidden)shut();if(S.tab===d.tab){S.lesson=d.tab==='learn'?null:S.lesson;if(d.tab==='practice'){S.task=null;test=null}if(d.tab==='gear')S.page=null;if(d.tab==='tools')S.tool=null}open(d.tab)}
  else if(d.go){if(!$('sheet').hidden)shut();go[d.go]()}
  else if(d.act)acts[d.act]();
+ else if(tools.click(d))return;
  else if(d.cammode)useCamera(d.cammode)
  else if(d.scene){if(!$('sheet').hidden)shut();setScene(d.scene);open('meter')}
  else if(d.fx){S.effect=d.fx;S.manual=null;paint()}
@@ -489,8 +494,8 @@ document.addEventListener('click',e=>{
  else if(d.ans){S.answer=+d.ans;if(S.answer===LESSONS.find(l=>l.id===S.lesson).r)S.done[S.lesson]=true;paint()}
  else if(d.light){S.try.k=d.light;S.checked=false;open('practice');$('light-'+d.light).focus({preventScroll:true})}
  else if(d.kit){const x=S.try,l=KIT[d.kit];x.l=d.kit;x.f=l.f1;x.a=Math.max(x.a,kitMin(x));S.checked=false;open('practice');$('kit-'+d.kit).focus({preventScroll:true})}
- else if(d.calcway){const r=calcOut(),c=calc();if(c.way!==d.calcway){c.way=d.calcway;if(!r.bad){const m=v=>String(mmR(d.calcway==='want'?v*r.k:v/r.k));c.f1=m(r.f1);c.f2=r.zoom?m(r.f2):''}}goGear('crop',false);$('cw-'+d.calcway).focus({preventScroll:true})}
- else if(d.calclens){const l=S.lenses[d.calclens],c=calc();c.way='have';c.f1=String(l.f1);c.f2=l.f2>l.f1?String(l.f2):'';c.n=l.n1===l.n2?String(l.n1):'';goGear('crop')}
+ else if(d.calcway){const r=calcOut(),c=calc();if(c.way!==d.calcway){c.way=d.calcway;if(!r.bad){const m=v=>String(mmR(d.calcway==='want'?v*r.k:v/r.k));c.f1=m(r.f1);c.f2=r.zoom?m(r.f2):''}}tools.openCalc(false);$('cw-'+d.calcway).focus({preventScroll:true})}
+ else if(d.calclens){const l=S.lenses[d.calclens],c=calc();c.way='have';c.f1=String(l.f1);c.f2=l.f2>l.f1?String(l.f2):'';c.n=l.n1===l.n2?String(l.n1):'';tools.openCalc()}
  else if(d.themeTo){setTheme(d.themeTo);const id=e.target.closest('button').id;open(S.tab,false);$(id)?.focus({preventScroll:true})}
  else if(d.race)startTest(d.race)
  else if(d.task){setTask(d.task);open('practice')}
@@ -506,6 +511,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
  const t=e.target,v=+t.value;
  if(t.id==='wipe'){cmp.w=v;t.parentNode.style.setProperty('--w',v+'%');return}
+ if(tools.input(t))return;
  if(/^c-(f1|f2|n)$/.test(t.id)){calc()[t.id.slice(2)]=t.value.trim();paint();return}
  if(t.id.startsWith('o-')){const k=t.id.slice(2),d=S.draft;d[k]=t.type==='checkbox'?t.checked:t.value;if(/^(f1|f2|n1|n2|is)$/.test(k))d.typed=true;
   if(k==='name'&&d.type==='lens'&&!d.typed){const r=readLens(t.value);Object.assign(d,r);for(const x in r)if(x==='is')$('o-is').checked=r.is;else $('o-'+x).value=r[x]}
@@ -516,6 +522,7 @@ document.addEventListener('input',e=>{
  paint()});
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(tools.change(t))return;
  if(t.id==='c-k'){calc().k=t.value;paint();return}
  if(t.dataset.set){const k=t.dataset.set;if(k==='lens')setLens(+t.value);else{S[k]=['body','move'].includes(k)?t.value:+t.value;S.manual=null}paint()}
  else if(t.id==='cardlabels'){card.labels=t.checked;drawCard()}
@@ -528,9 +535,10 @@ document.addEventListener('change',e=>{
   if(!x)return toast('This photo has no exposure details. Use an original JPEG from a camera, not a screenshot or a photo sent through a chat app.');
   if(photo)URL.revokeObjectURL(photo.url);photo={...x,url:URL.createObjectURL(f)};cam.on=false;S.spot=S.hold=S.manual=null;S.light=0;open('meter')})}
 });
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='packform')acts.packadd()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)shut()});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(views[h]&&h!==S.tab)open(h)});
-const h=location.hash.slice(1);open(Native.on?'meter':views[h]?h:S.tab);
+const h=location.hash.slice(1);open(Native.on?(S.ndRun?'tools':'meter'):views[h]?h:S.tab);
 if(Native.on)navigator.storage?.persist?.().catch(()=>{});
 Photos.load().then(()=>{if(Photos.list.length&&S.tab==='learn')paint();if(Photos.receipts.length&&S.tab==='gear'&&S.page)open('gear',false)});
 }

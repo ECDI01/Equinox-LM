@@ -12,7 +12,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
@@ -36,6 +38,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var wantMeter = false
     private var resumed = false
     private var asking = false
+    private var awake = false          // the long exposure countdown keeps the screen on
     private var picking: ValueCallback<Array<Uri>>? = null
     private var captureUri: Uri? = null
     private var captureWaiting = false
@@ -98,6 +101,8 @@ class MainActivity : Activity(), SensorEventListener {
                     "meter" -> { wantMeter = m.getBoolean("on"); if (wantMeter) startMeter(m.optBoolean("ask")) else stopMeter() }
                     "ready" -> { val ink = Color.rgb(17, 17, 17); web.setBackgroundColor(ink); (web.parent as View).setBackgroundColor(ink) }
                     "theme" -> theme(m.getBoolean("dark"))
+                    "awake" -> { awake = m.getBoolean("on"); keepOn() }
+                    "locate" -> locate()
                     "spot" -> meter.spot(m.getDouble("x").toFloat(), m.getDouble("y").toFloat())
                     "share" -> share(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
                     "save" -> save(m.getString("name"), Base64.decode(m.getString("data"), Base64.DEFAULT))
@@ -127,7 +132,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun startMeter(ask: Boolean) {
         if (!resumed || asking) return
         sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        keepOn(true)
         val asked = getPreferences(MODE_PRIVATE).getBoolean("asked", false)
         when {
             allowed() -> meter.start()
@@ -140,7 +145,40 @@ class MainActivity : Activity(), SensorEventListener {
     private fun stopMeter() {
         meter.stop()
         sensors.unregisterListener(this)
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        keepOn()
+    }
+
+    private fun keepOn(on: Boolean = false) {
+        if (on || awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    // ---- rough location for the planner, only when the button is pressed. It never leaves the phone.
+    private fun locate() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            if (asking) return
+            asking = true
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 4)
+        } else findPlace()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun findPlace() {
+        val lm = getSystemService(LocationManager::class.java)
+        val fail = { toWeb(JSONObject().put("type", "location").put("reason", "none")) }
+        val send = { p: android.location.Location -> toWeb(JSONObject().put("type", "location").put("lat", p.latitude).put("lon", p.longitude)) }
+        try {
+            val last = lm.getProviders(true).mapNotNull { try { lm.getLastKnownLocation(it) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
+            // a fix from the last half hour is close enough for sun and moon times
+            if (last != null && System.currentTimeMillis() - last.time < 1_800_000) { send(last); return }
+            val from = when {
+                Build.VERSION.SDK_INT >= 31 && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                else -> null
+            }
+            if (from == null || Build.VERSION.SDK_INT < 30) { if (last != null) send(last) else fail(); return }
+            lm.getCurrentLocation(from, null, mainExecutor) { p -> if (p != null) send(p) else if (last != null) send(last) else fail() }
+        } catch (_: Exception) { fail() }
     }
 
     private fun denied() = toWeb(JSONObject().put("type", "camerror").put("reason", "denied"))
@@ -153,12 +191,16 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         asking = false
+        if (code == 4) {
+            if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) findPlace()
+            else toWeb(JSONObject().put("type", "location").put("reason", "denied"))
+        }
         val ok = allowed()
         if (captureWaiting) { captureWaiting = false; if (ok) takePhoto() else { finishPick(null); say("Allow the camera to take lesson photos.") } }
         if (wantMeter && resumed) { if (ok) meter.start() else denied() }
     }
 
-    override fun onResume() { super.onResume(); resumed = true; web.onResume(); if (wantMeter) startMeter(false) }
+    override fun onResume() { super.onResume(); resumed = true; web.onResume(); keepOn(); if (wantMeter) startMeter(false) }
     override fun onPause() { resumed = false; stopMeter(); web.onPause(); super.onPause() }
     override fun onDestroy() { meter.stop(); (web.parent as? ViewGroup)?.removeView(web); web.destroy(); super.onDestroy() }
 

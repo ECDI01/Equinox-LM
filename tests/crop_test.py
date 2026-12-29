@@ -16,7 +16,7 @@ with sync_playwright() as p:
     q.click('#cw-want'); assert q.input_value('#c-f1') == '80' and big() == '50 mm'; q.fill('#c-f1', '85'); assert big() == '53 mm' and '50 mm, looks like 80 mm' in out(); q.screenshot(path='/tmp/k2.png')
     q.locator('[data-calclens]').nth(3).click(); assert big() == '112–320 mm' and q.input_value('#c-n') == '2.8'
     assert 'Looks like 136 mm' in q.inner_text('[data-part=calclens]'); q.evaluate("document.querySelector('.calc .demo').scrollIntoView()"); q.screenshot(path='/tmp/k3.png')
-    q.reload(); q.wait_for_function('Splash.done', timeout=9000); q.click('[data-tab=gear]'); (q.click('#calc') if q.locator('#calc').count() else None); assert big() == '112–320 mm'
-    assert q.evaluate('EquinoxNative.back()') and q.locator('#calc').count(); q.click('#calc'); q.click('[data-act=orderup]'); assert q.locator('#calc').count()
+    q.reload(); q.wait_for_function('Splash.done', timeout=9000); q.click('[data-tab=tools]'); (q.click('#tool-crop') if q.locator('#tool-crop').count() else None); assert big() == '112–320 mm'
+    assert q.evaluate('EquinoxNative.back()') and q.locator('#tool-crop').count(); q.click('#tool-crop'); q.click('[data-act=alltools]'); assert q.locator('#tool-crop').count()
     q.click('[data-tab=learn]'); q.click('[data-lesson=crop]'); q.click('#opencalc'); assert big()
     assert not errs, errs; print('crop ok')

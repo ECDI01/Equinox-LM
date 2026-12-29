@@ -21,7 +21,7 @@ final class ScreensTests: XCTestCase {
         main.toWeb(["type": "frame", "t": 0.004, "iso": 50.0, "n": 1.8, "y": 0.18, "ys": 0.18, "img": ""])
         try await wait(for: "/EV 10\\.7/.test(document.querySelector('.ev').innerText)", in: main.web)
         _ = try await main.web.evaluateJavaScript("document.querySelector('[data-tab=learn]').click();0")
-        try await wait(for: "document.querySelectorAll('[data-lesson]').length===39", in: main.web)
+        try await wait(for: "document.querySelectorAll('[data-lesson]').length===50", in: main.web)
         try await wait(for: "Photos.db&&!Photos.temp", in: main.web)
     }
 }

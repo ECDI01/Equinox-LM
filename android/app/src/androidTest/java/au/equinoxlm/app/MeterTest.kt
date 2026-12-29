@@ -94,4 +94,26 @@ class MeterTest {
         assertEquals("true", js("EquinoxNative.back()"))
         waitFor("document.getElementById('starttest')&&!document.getElementById('bests')")
     }
+
+    /** Sun times use the phone's own calendar and time zone data, and the countdown keeps the screen on. */
+    @Test fun toolsWork() {
+        waitFor("window.EquinoxNative&&document.querySelector('#main .fit')")
+        js("document.querySelector('[data-tab=tools]').click()")
+        js("document.getElementById('tool-plan').click()")
+        js("var p=document.getElementById('p-place');p.value=[...p.options].find(o=>o.text==='Brisbane').value;p.dispatchEvent(new Event('change',{bubbles:true}))")
+        js("var d=document.getElementById('p-date');d.value='2027-06-21';d.dispatchEvent(new Event('change',{bubbles:true}))")
+        waitFor("/Up 6:37.am[^]*Down 5:01.pm/.test(document.querySelector('[data-part=light]').innerText)")
+        js("document.getElementById('saveplace').click()")
+        waitFor("document.querySelector('[data-useplace]')")
+        assertEquals("true", js("EquinoxNative.back()"))
+        js("document.getElementById('tool-nd').click()")
+        js("document.getElementById('ndstart').click()")
+        waitFor("/Shutter open/.test(document.getElementById('main').innerText)")
+        val on = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        assertTrue("screen stays on", app.activity.window.attributes.flags and on != 0)
+        js("document.getElementById('ndstop').click()")
+        waitFor("document.getElementById('ndstart')")
+        SystemClock.sleep(500)
+        assertEquals(0, app.activity.window.attributes.flags and on)
+    }
 }

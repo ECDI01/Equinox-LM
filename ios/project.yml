@@ -31,6 +31,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Equinox LM uses the camera to measure light and to take your lesson photos.
+        NSLocationWhenInUseUsageDescription: Equinox LM uses your rough location to work out sun and moon times where you are. It stays on this phone.
         NSMicrophoneUsageDescription: The camera only asks for this if you switch it to video. Equinox LM does not record sound.
         NSPhotoLibraryAddUsageDescription: Equinox LM saves a comparison to your photos when you choose Save Image.
   EquinoxLMTests:
